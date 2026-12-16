@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # VIT Chennai Hackathon 2026 — Reusable Workspace
 
 A modular, domain-agnostic full-stack starter workspace designed for rapid hackathon development. Project identity, domain, API endpoints, and credentials are fully configurable.
@@ -33,3 +34,6 @@ VIT-Hackathon-2026/
 1. Copy `.env.example` to `.env` in each service (`backend/.env`, `ai-service/.env`, and configure `web/` & `mobile/` environment files).
 2. Review [Architecture Overview](docs/architecture/overview.md) and [API Integration Strategy](docs/api/integration-strategy.md).
 3. Follow service-specific setup in `docs/deployment/local-setup.md`.
+=======
+# VIT-Hackathon-2026
+>>>>>>> origin/main
