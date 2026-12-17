@@ -1,0 +1,160 @@
+{
+  "model_version": "baseline-tfidf-logreg-v1.0.0",
+  "dataset": "synthetic (200 records)",
+  "train_size": 160,
+  "test_size": 40,
+  "avg_inference_latency_ms": 0.815,
+  "department": {
+    "labels": [
+      "Electricity",
+      "Health",
+      "Police",
+      "Roads",
+      "Sanitation",
+      "Water"
+    ],
+    "accuracy": 1.0,
+    "precision_macro": 1.0,
+    "recall_macro": 1.0,
+    "macro_f1": 1.0,
+    "per_class_precision": {
+      "Electricity": 1.0,
+      "Health": 1.0,
+      "Police": 1.0,
+      "Roads": 1.0,
+      "Sanitation": 1.0,
+      "Water": 1.0
+    },
+    "per_class_recall": {
+      "Electricity": 1.0,
+      "Health": 1.0,
+      "Police": 1.0,
+      "Roads": 1.0,
+      "Sanitation": 1.0,
+      "Water": 1.0
+    },
+    "per_class_f1": {
+      "Electricity": 1.0,
+      "Health": 1.0,
+      "Police": 1.0,
+      "Roads": 1.0,
+      "Sanitation": 1.0,
+      "Water": 1.0
+    },
+    "confusion_matrix": [
+      [
+        7,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        6,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        5,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        7,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        7,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        8
+      ]
+    ]
+  },
+  "urgency": {
+    "labels": [
+      "LOW",
+      "MEDIUM",
+      "HIGH",
+      "CRITICAL"
+    ],
+    "accuracy": 0.875,
+    "precision_macro": 0.8617,
+    "recall_macro": 0.9196,
+    "macro_f1": 0.884,
+    "per_class_precision": {
+      "LOW": 0.8,
+      "MEDIUM": 0.9231,
+      "HIGH": 0.8667,
+      "CRITICAL": 0.8571
+    },
+    "per_class_recall": {
+      "LOW": 1.0,
+      "MEDIUM": 0.75,
+      "HIGH": 0.9286,
+      "CRITICAL": 1.0
+    },
+    "per_class_f1": {
+      "LOW": 0.8889,
+      "MEDIUM": 0.8276,
+      "HIGH": 0.8966,
+      "CRITICAL": 0.9231
+    },
+    "confusion_matrix": [
+      [
+        4,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        12,
+        2,
+        1
+      ],
+      [
+        0,
+        1,
+        13,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        6
+      ]
+    ],
+    "critical_recall": 1.0
+  },
+  "duplicate_retrieval": {
+    "precision_at_1": 0.9286,
+    "precision_at_k": 0.3333,
+    "recall_at_k": 1.0,
+    "mrr": 0.9524,
+    "k": 3,
+    "evaluated_queries": 14
+  }
+}

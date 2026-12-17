@@ -4,15 +4,15 @@ class AppConfig {
 
   static const String appName = String.fromEnvironment(
     'APP_NAME',
-    defaultValue: 'HackathonApp',
+    defaultValue: 'JANASETU AI',
   );
 
   static const String appDomain = String.fromEnvironment(
     'APP_DOMAIN',
-    defaultValue: 'general',
+    defaultValue: 'civic-grievance-triage',
   );
 
-  /// Default uses Android emulator loopback (10.0.2.2). Override for iOS/physical devices.
+  /// Default uses Android emulator loopback (10.0.2.2). Override for physical devices.
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'http://10.0.2.2:5000/api/v1',

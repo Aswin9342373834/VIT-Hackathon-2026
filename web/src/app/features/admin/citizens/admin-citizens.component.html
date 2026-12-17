@@ -1,0 +1,83 @@
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-[#0f2942]">Citizen Management</h1>
+      <p class="mt-1 text-sm text-slate-600">Registered citizen accounts and their submitted grievance history.</p>
+    </div>
+    <input
+      type="search"
+      [ngModel]="searchQuery()"
+      (ngModelChange)="searchQuery.set($event)"
+      placeholder="Search by name or email..."
+      class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
+    />
+  </div>
+
+  @if (errorMessage()) {
+    <div role="alert" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{{ errorMessage() }}</div>
+  }
+
+  @if (isLoading()) {
+    <div class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Loading citizens...</div>
+  } @else {
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-2 rounded-xl border border-slate-200 bg-white shadow-sm overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
+            <tr>
+              <th class="px-4 py-3">Name</th>
+              <th class="px-4 py-3">Email</th>
+              <th class="px-4 py-3">Phone</th>
+              <th class="px-4 py-3">Joined</th>
+              <th class="px-4 py-3 text-right">Details</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (c of filteredCitizens(); track c.id) {
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-4 py-3 font-medium text-slate-900">{{ c.name }}</td>
+                <td class="px-4 py-3 text-slate-600">{{ c.email }}</td>
+                <td class="px-4 py-3 text-slate-500">{{ c.phone || '—' }}</td>
+                <td class="px-4 py-3 text-slate-500">{{ c.createdAt | date: 'mediumDate' }}</td>
+                <td class="px-4 py-3 text-right">
+                  <button type="button" (click)="selectCitizen(c)" class="rounded border border-slate-200 px-2.5 py-1 text-xs font-semibold text-[#0f2942] hover:bg-slate-100">
+                    View
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm h-fit">
+        @if (selectedCitizen(); as sel) {
+          <h2 class="text-base font-bold text-[#0f2942]">{{ sel.name }}</h2>
+          <p class="text-xs text-slate-500">{{ sel.email }}</p>
+          <p class="mt-1 text-xs text-slate-600">Status: {{ sel.isActive ? 'Active' : 'Inactive' }}</p>
+
+          <h3 class="mt-5 text-xs font-semibold uppercase text-slate-500">
+            Submitted Complaints ({{ selectedCitizenComplaints().length }})
+          </h3>
+          @if (selectedCitizenComplaints().length === 0) {
+            <p class="mt-2 text-xs text-slate-500">No complaints submitted.</p>
+          } @else {
+            <ul class="mt-2 space-y-2">
+              @for (comp of selectedCitizenComplaints(); track comp.id) {
+                <li class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono font-semibold text-teal-700">{{ comp.referenceId }}</span>
+                    <app-status-badge kind="status" [value]="comp.status" />
+                  </div>
+                  <p class="mt-1 font-medium text-slate-800 truncate">{{ comp.title }}</p>
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <p class="text-sm text-slate-500">Select a citizen to view account details and complaint history.</p>
+        }
+      </div>
+    </div>
+  }
+</div>

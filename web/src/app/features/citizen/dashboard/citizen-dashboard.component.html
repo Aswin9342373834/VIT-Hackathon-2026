@@ -1,0 +1,155 @@
+<div class="space-y-6">
+  <!-- Welcome Banner -->
+  <div class="rounded-2xl bg-gradient-to-r from-[#0f2942] to-[#0d9488] p-6 sm:p-8 text-white shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">
+        Welcome back, {{ user()?.name || 'Citizen' }}
+      </h1>
+      <p class="mt-1.5 text-sm text-teal-100">
+        Submit civic grievances, view AI-assisted department routing, and track resolution progress.
+      </p>
+    </div>
+    <a
+      routerLink="/citizen/submit"
+      class="inline-flex items-center justify-center rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-[#0f2942] shadow-sm hover:bg-teal-50 transition shrink-0"
+    >
+      + Submit Grievance
+    </a>
+  </div>
+
+  @if (errorMessage()) {
+    <div role="alert" class="rounded-xl border border-red-200 bg-red-50 p-4 flex items-center justify-between gap-4">
+      <p class="text-sm text-red-700">{{ errorMessage() }}</p>
+      <button
+        type="button"
+        (click)="loadDashboardData()"
+        class="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+      >
+        Retry
+      </button>
+    </div>
+  }
+
+  <!-- KPI Cards -->
+  @if (isLoading()) {
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="h-28 rounded-xl border border-slate-200 bg-white p-5 animate-pulse">
+          <div class="h-3 w-24 rounded bg-slate-200"></div>
+          <div class="mt-4 h-7 w-12 rounded bg-slate-200"></div>
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Complaints</p>
+        <p class="mt-2 text-3xl font-bold text-[#0f2942]">{{ totalCount() }}</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pending Review</p>
+        <p class="mt-2 text-3xl font-bold text-amber-600">{{ pendingCount() }}</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">In Progress</p>
+        <p class="mt-2 text-3xl font-bold text-teal-700">{{ inProgressCount() }}</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Resolved</p>
+        <p class="mt-2 text-3xl font-bold text-emerald-700">{{ resolvedCount() }}</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Recent Complaints -->
+      <div class="lg:col-span-2 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h2 class="text-base font-semibold text-[#0f2942]">Recent Complaints</h2>
+          <a routerLink="/citizen/complaints" class="text-xs font-semibold text-teal-700 hover:underline">
+            View all
+          </a>
+        </div>
+
+        @if (recentComplaints().length === 0) {
+          <div class="p-8 text-center">
+            <p class="text-sm font-medium text-slate-700">No grievances submitted yet.</p>
+            <p class="mt-1 text-xs text-slate-500">Submit your first complaint to receive a tracking reference ID.</p>
+            <a
+              routerLink="/citizen/submit"
+              class="mt-4 inline-flex rounded-lg bg-[#0f2942] px-4 py-2 text-xs font-semibold text-white hover:bg-[#163a5c]"
+            >
+              Submit Grievance
+            </a>
+          </div>
+        } @else {
+          <div class="divide-y divide-slate-100">
+            @for (item of recentComplaints(); track item.id) {
+              <div class="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/70">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-mono text-xs font-semibold text-teal-700">{{ item.referenceId }}</span>
+                    <span class="text-xs text-slate-500">• {{ item.department }}</span>
+                  </div>
+                  <p class="mt-1 text-sm font-medium text-slate-900 truncate">{{ item.title }}</p>
+                  <p class="mt-0.5 text-xs text-slate-500">Submitted {{ item.createdAt | date: 'mediumDate' }}</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <app-status-badge kind="urgency" [value]="item.urgency" />
+                  <app-status-badge kind="status" [value]="item.status" />
+                  <a
+                    [routerLink]="['/citizen/complaints', item.id]"
+                    class="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    Details
+                  </a>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Status Distribution & Latest Notifications -->
+      <div class="space-y-6">
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 class="text-base font-semibold text-[#0f2942]">Status Distribution</h2>
+          <div class="mt-4 space-y-3">
+            @for (row of statusDistribution(); track row.status) {
+              <div>
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-medium text-slate-700">{{ row.status }}</span>
+                  <span class="text-slate-500">{{ row.count }} ({{ row.percent }}%)</span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full bg-teal-600 transition-all" [style.width.%]="row.percent"></div>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <h2 class="text-base font-semibold text-[#0f2942]">Latest Notifications</h2>
+            <a routerLink="/citizen/notifications" class="text-xs font-semibold text-teal-700 hover:underline">
+              View all
+            </a>
+          </div>
+          @if (latestNotifications().length === 0) {
+            <p class="p-5 text-xs text-slate-500">No notifications yet.</p>
+          } @else {
+            <div class="divide-y divide-slate-100">
+              @for (n of latestNotifications(); track n.id) {
+                <div [class]="!n.isRead ? 'px-5 py-3.5 bg-teal-50/40' : 'px-5 py-3.5'">
+                  <p class="text-xs font-semibold text-slate-900">{{ n.title }}</p>
+                  <p class="mt-0.5 text-xs text-slate-600">{{ n.message }}</p>
+                  <p class="mt-1 text-[11px] text-slate-400">{{ n.createdAt | date: 'short' }}</p>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>

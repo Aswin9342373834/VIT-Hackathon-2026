@@ -1,0 +1,175 @@
+<div class="max-w-3xl space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold text-[#0f2942]">Submit a Grievance</h1>
+    <p class="mt-1 text-sm text-slate-600">
+      Describe your civic issue clearly and attach supporting evidence (JPG, PNG, WEBP, or PDF up to 5 MB).
+    </p>
+  </div>
+
+  @if (submittedComplaint(); as created) {
+    <div role="status" class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 space-y-3">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <h2 class="text-lg font-bold text-emerald-900">Grievance Submitted Successfully</h2>
+        <span class="rounded-full bg-white px-3 py-1 font-mono text-sm font-bold text-teal-800 border border-emerald-200">
+          {{ created.referenceId }}
+        </span>
+      </div>
+      <p class="text-sm text-emerald-800">
+        <strong>Title:</strong> {{ created.title }}
+      </p>
+      <p class="text-sm text-emerald-800">
+        <strong>Department:</strong> {{ created.department }} • <strong>Status:</strong> {{ created.status }}
+      </p>
+      <div class="pt-2 flex flex-wrap gap-3">
+        <a
+          [routerLink]="['/citizen/track']"
+          [queryParams]="{ ref: created.referenceId }"
+          class="rounded-lg bg-[#0f2942] px-4 py-2 text-xs font-semibold text-white hover:bg-[#163a5c]"
+        >
+          Track Complaint
+        </a>
+        <a
+          [routerLink]="['/citizen/complaints', created.id]"
+          class="rounded-lg border border-emerald-300 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+        >
+          View Details
+        </a>
+      </div>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5" novalidate>
+    <div>
+      <label for="grievance-title" class="block text-sm font-medium text-slate-700">Complaint Title</label>
+      <input
+        id="grievance-title"
+        type="text"
+        formControlName="title"
+        placeholder="e.g., Broken water main near Anna Nagar Bus Stop"
+        class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+      />
+      @if (form.controls.title.touched && form.controls.title.invalid) {
+        <p class="mt-1 text-xs text-red-600">Title must be between 5 and 200 characters.</p>
+      }
+    </div>
+
+    <div>
+      <label for="grievance-dept" class="block text-sm font-medium text-slate-700">Department / Category</label>
+      <select
+        id="grievance-dept"
+        formControlName="department"
+        class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+      >
+        @for (cat of categories(); track cat) {
+          <option [value]="cat">{{ cat }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label for="grievance-desc" class="block text-sm font-medium text-slate-700">Detailed Description</label>
+      <textarea
+        id="grievance-desc"
+        rows="4"
+        formControlName="description"
+        placeholder="Describe what happened, exact location landmarks, and how long the issue has persisted..."
+        class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+      ></textarea>
+      @if (form.controls.description.touched && form.controls.description.invalid) {
+        <p class="mt-1 text-xs text-red-600">Description must be at least 10 characters.</p>
+      }
+    </div>
+
+    <div>
+      <label for="grievance-address" class="block text-sm font-medium text-slate-700">Location / Address (Optional)</label>
+      <input
+        id="grievance-address"
+        type="text"
+        formControlName="address"
+        placeholder="Street, Ward number, Landmark"
+        class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+      />
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label for="grievance-lat" class="block text-sm font-medium text-slate-700">Latitude (Optional)</label>
+        <input
+          id="grievance-lat"
+          type="text"
+          formControlName="latitude"
+          placeholder="12.8406"
+          class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+        />
+      </div>
+      <div>
+        <label for="grievance-lng" class="block text-sm font-medium text-slate-700">Longitude (Optional)</label>
+        <input
+          id="grievance-lng"
+          type="text"
+          formControlName="longitude"
+          placeholder="80.1534"
+          class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+        />
+      </div>
+    </div>
+
+    <div>
+      <label for="grievance-files" class="block text-sm font-medium text-slate-700">
+        Evidence Attachments (Optional, up to 3 files: JPG, PNG, WEBP, PDF, max 5 MB each)
+      </label>
+      <input
+        id="grievance-files"
+        type="file"
+        multiple
+        accept=".jpg,.jpeg,.png,.webp,.pdf"
+        (change)="onFilesSelected($event)"
+        class="mt-1.5 block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-teal-800 hover:file:bg-teal-100"
+      />
+      @if (fileError()) {
+        <p class="mt-1.5 text-xs text-red-600">{{ fileError() }}</p>
+      }
+      @if (selectedFiles().length > 0) {
+        <ul class="mt-2 space-y-1">
+          @for (file of selectedFiles(); track file.name; let i = $index) {
+            <li class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-700 border border-slate-200">
+              <span>{{ file.name }} ({{ (file.size / 1024).toFixed(1) }} KB)</span>
+              <button type="button" (click)="removeFile(i)" class="text-red-600 hover:underline">Remove</button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    @if (uploadProgress() !== null) {
+      <div>
+        <div class="flex justify-between text-xs text-slate-600 mb-1">
+          <span>Uploading attachments...</span>
+          <span>{{ uploadProgress() }}%</span>
+        </div>
+        <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-full bg-teal-600 transition-all" [style.width.%]="uploadProgress()"></div>
+        </div>
+      </div>
+    }
+
+    <button
+      type="submit"
+      [disabled]="isSubmitting()"
+      class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-[#0f2942] px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#163a5c] disabled:opacity-60"
+    >
+      @if (isSubmitting()) {
+        <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+        <span>Submitting Grievance...</span>
+      } @else {
+        <span>Submit Grievance</span>
+      }
+    </button>
+  </form>
+</div>

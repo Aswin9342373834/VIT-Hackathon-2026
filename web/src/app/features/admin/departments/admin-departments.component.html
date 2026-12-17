@@ -1,0 +1,54 @@
+<div class="space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold text-[#0f2942]">Department Management</h1>
+    <p class="mt-1 text-sm text-slate-600">View civic departments, complaint counts, assigned officers, and create new departments.</p>
+  </div>
+
+  @if (successMessage()) {
+    <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ successMessage() }}</div>
+  }
+  @if (errorMessage()) {
+    <div role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ errorMessage() }}</div>
+  }
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      @if (isLoading()) {
+        <div class="col-span-2 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Loading departments...</div>
+      } @else {
+        @for (d of departmentStats(); track d.id) {
+          <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-[#0f2942]">{{ d.name }}</h2>
+              <span class="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">{{ d.code }}</span>
+            </div>
+            <p class="text-xs text-slate-600">{{ d.description }}</p>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+              <span>Complaints: <strong class="text-[#0f2942]">{{ d.complaintCount }}</strong></span>
+              <span>Officers: <strong class="text-teal-700">{{ d.officerCount }}</strong></span>
+            </div>
+          </div>
+        }
+      }
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="onCreate()" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4 h-fit">
+      <h2 class="text-base font-bold text-[#0f2942]">Create Department</h2>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700">Department Name</label>
+        <input type="text" formControlName="name" placeholder="e.g., Transport" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700">Code</label>
+        <input type="text" formControlName="code" placeholder="TRANSPORT" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700">Description</label>
+        <textarea rows="3" formControlName="description" placeholder="Scope of grievances handled..." class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+      </div>
+      <button type="submit" [disabled]="isCreating()" class="w-full rounded-lg bg-[#0f2942] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#163a5c] disabled:opacity-60">
+        {{ isCreating() ? 'Creating...' : 'Create Department' }}
+      </button>
+    </form>
+  </div>
+</div>

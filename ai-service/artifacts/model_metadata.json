@@ -1,0 +1,22 @@
+{
+  "model_version": "baseline-tfidf-logreg-v1.0.0",
+  "algorithm": "Pure-Python TF-IDF (word 1-2 ngrams + char_wb 3-5 ngrams) + Multinomial Logistic Regression (balanced)",
+  "total_records": 200,
+  "train_records": 160,
+  "test_records": 40,
+  "split_strategy": "Stratified group-aware 80/20 split grouped by duplicate_group_id",
+  "department_classes": [
+    "Electricity",
+    "Health",
+    "Police",
+    "Roads",
+    "Sanitation",
+    "Water"
+  ],
+  "urgency_classes": [
+    "CRITICAL",
+    "HIGH",
+    "LOW",
+    "MEDIUM"
+  ]
+}

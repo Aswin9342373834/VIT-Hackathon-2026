@@ -1,6 +1,7 @@
 export const environment = {
   production: true,
-  appName: 'HackathonApp',
-  appDomain: 'general',
-  apiBaseUrl: 'https://api.example.com/api/v1',
+  appName: 'JANASETU AI',
+  tagline: 'Your Voice. Our Intelligence. Better Governance.',
+  appDomain: 'civic-grievance-triage',
+  apiBaseUrl: '/api/v1',
 };
