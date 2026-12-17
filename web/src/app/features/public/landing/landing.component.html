@@ -1,25 +1,22 @@
 <!-- Hero -->
-<section class="bg-gradient-to-br from-[#0f2942] via-[#133b5c] to-[#0d9488] text-white">
+<section class="bg-[#142B4A] text-white border-b border-slate-800">
   <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
     <div class="lg:col-span-7 space-y-6">
       <span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-medium text-teal-100 border border-white/15">
-        VIT Chennai — HackNorth Polar Edition • Problem Statement 1.3
+        {{ appName }} • CivicTech Grievance Intelligence
       </span>
       <h1 class="text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
-        {{ appName }}: AI-Powered Petition Triage for Citizen Grievances
+        Your Voice. Our Intelligence. Better Governance.
       </h1>
-      <p class="text-base sm:text-lg text-teal-100 font-medium">
-        {{ tagline }}
-      </p>
-      <p class="text-sm sm:text-base text-slate-200 max-w-2xl leading-relaxed">
-        Submit civic complaints in English, Tamil, or Tamil-English. Our AI triage engine recommends the right department, prioritizes urgent hazards, summarizes narratives, and flags similar petitions—while keeping human officers in control.
+      <p class="text-base sm:text-lg text-slate-200 max-w-2xl leading-relaxed">
+        Report civic problems, track real-time progress and experience transparent public service powered by AI.
       </p>
       <div class="flex flex-wrap gap-3 pt-2">
-        <a routerLink="/auth/register" class="rounded-lg bg-white px-5 py-3 text-sm font-semibold text-[#0f2942] shadow-sm hover:bg-teal-50 transition">
-          Register as Citizen
+        <a routerLink="/auth/register" class="rounded-lg bg-[#0D9488] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-teal-700 transition">
+          Report a Problem
         </a>
         <a routerLink="/auth/login" class="rounded-lg border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/20 transition">
-          Sign In to Portal
+          Track Complaint
         </a>
       </div>
     </div>
@@ -91,9 +88,26 @@
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
     @for (m of demoMetrics; track m.label) {
       <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <p class="text-2xl font-bold text-[#0f2942]">{{ m.value }}</p>
+        <p class="text-2xl font-bold text-[#142B4A]">{{ m.value }}</p>
         <p class="mt-1 text-xs text-slate-600">{{ m.label }}</p>
       </div>
     }
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="bg-white border-t border-slate-200 py-14">
+  <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-6">
+    <h2 class="text-2xl font-bold text-[#142B4A] text-center">Frequently Asked Questions</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+      <div class="rounded-xl border border-slate-200 bg-[#F7F9FC] p-4">
+        <h3 class="font-semibold text-[#142B4A]">Are photos or GPS mandatory?</h3>
+        <p class="mt-1 text-xs text-[#64748B]">No. Citizens can submit grievances with text and manual address details; camera and GPS are strictly optional.</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 bg-[#F7F9FC] p-4">
+        <h3 class="font-semibold text-[#142B4A]">Does AI automatically close complaints?</h3>
+        <p class="mt-1 text-xs text-[#64748B]">Never. AI triage and GPT vision comparisons are advisory only—human Officers and Administrators retain final authority.</p>
+      </div>
+    </div>
   </div>
 </section>
