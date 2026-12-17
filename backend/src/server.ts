@@ -1,13 +1,17 @@
+import http from 'node:http';
 import { createApp } from './app.js';
 import { closeDatabase, connectToDatabase } from './config/database.js';
 import { loadEnv } from './config/env.js';
 import { ensureDatabaseIndexes } from './db/collections.js';
+import { closeRealtimeServer, initRealtimeServer } from './services/realtimeService.js';
 import { seedDefaultDepartments } from './services/seedService.js';
 
 const env = loadEnv();
 const app = createApp(env);
+const server = http.createServer(app);
+initRealtimeServer(server, env);
 
-const server = app.listen(env.PORT, () => {
+server.listen(env.PORT, () => {
   console.log(`[${env.APP_NAME}] Backend listening on port ${env.PORT}`);
 });
 
@@ -32,6 +36,7 @@ async function shutdown(signal: string): Promise<void> {
 
   console.log(`[${env.APP_NAME}] Received ${signal}, shutting down gracefully...`);
 
+  await closeRealtimeServer();
   await new Promise<void>((resolve) => {
     server.close(() => resolve());
   });

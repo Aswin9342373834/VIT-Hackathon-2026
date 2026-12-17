@@ -3,6 +3,10 @@ export const COMPLAINT_STATUSES = [
   'In Review',
   'Assigned',
   'In Progress',
+  'Work Reported Completed',
+  'Pending Admin Verification',
+  'Verified Completed',
+  'Reopened',
   'Resolved',
   'Closed',
 ] as const;
@@ -45,6 +49,14 @@ export interface GeoPoint {
   coordinates: [number, number]; // [longitude, latitude]
 }
 
+export interface LocationDetails {
+  area?: string;
+  district?: string;
+  state?: string;
+  pinCode?: string;
+  accuracyMeters?: number;
+}
+
 export interface ComplaintItem {
   id: string;
   referenceId: string;
@@ -57,6 +69,7 @@ export interface ComplaintItem {
   assignedOfficerId: string | null;
   aiAnalysisId: string | null;
   address: string | null;
+  locationDetails?: LocationDetails | null;
   location: GeoPoint | null;
   attachments: AttachmentMetadata[];
   createdAt: string;
@@ -105,6 +118,7 @@ export interface CreateComplaintPayload {
   department?: string;
   urgency?: UrgencyLevel;
   address?: string;
+  locationDetails?: LocationDetails;
   location?: GeoPoint;
 }
 
@@ -123,6 +137,97 @@ export interface NotificationItem {
   message: string;
   isRead: boolean;
   createdAt: string;
+}
+
+export interface ResolutionEvidenceItem {
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes?: number;
+  evidenceType: 'CITIZEN' | 'BEFORE' | 'AFTER';
+  uploadedAt: string;
+  gps?: {
+    latitude: number;
+    longitude: number;
+    accuracyMeters?: number;
+  };
+}
+
+export interface AiVisualAnalysisRecord {
+  visual_summary: string;
+  observed_issues: string[];
+  possible_cause: string;
+  suggested_actions: string[];
+  visible_safety_concerns: string[];
+  evidence_quality: 'HIGH' | 'MEDIUM' | 'LOW' | 'INSUFFICIENT';
+  confidence: number;
+  requires_human_review: boolean;
+  limitations: string;
+  provider: string;
+  analyzedAt?: string;
+}
+
+export interface AiComparisonRecord {
+  before_observations: string[];
+  after_observations: string[];
+  visible_changes: string[];
+  apparent_improvement:
+    | 'VISIBLE_IMPROVEMENT'
+    | 'PARTIAL_IMPROVEMENT'
+    | 'NO_CLEAR_IMPROVEMENT'
+    | 'INSUFFICIENT_EVIDENCE'
+    | 'HUMAN_REVIEW_REQUIRED';
+  remaining_visible_issues: string[];
+  evidence_sufficiency: 'SUFFICIENT' | 'PARTIAL' | 'INSUFFICIENT';
+  confidence: number;
+  requires_admin_verification: boolean;
+  limitations: string;
+  provider: string;
+  comparedAt?: string;
+}
+
+export interface CitizenResolutionFeedback {
+  solved: boolean;
+  comment?: string;
+  submittedAt: string;
+}
+
+export interface ComplaintResolutionReport {
+  id?: string;
+  complaintId: string;
+  officerId?: string;
+  beforeEvidence: ResolutionEvidenceItem[];
+  afterEvidence: ResolutionEvidenceItem[];
+  inspectionLocation?: {
+    latitude?: number;
+    longitude?: number;
+    accuracyMeters?: number;
+    address?: string;
+    manualCorrectionNote?: string;
+    capturedAt?: string;
+  };
+  inspectionTimestamp?: string;
+  workDescription?: string | null;
+  materialsUsed?: string;
+  actionsTaken?: string;
+  remainingIssues?: string;
+  followUpRequired?: boolean;
+  photoExceptionReason?: string;
+  aiVisualAnalysis?: AiVisualAnalysisRecord;
+  aiComparisonResult?: AiComparisonRecord;
+  officerRemarks?: string;
+  verificationStatus:
+    | 'DRAFT'
+    | 'PENDING_ADMIN_VERIFICATION'
+    | 'VERIFIED_COMPLETED'
+    | 'ADDITIONAL_EVIDENCE_REQUESTED'
+    | 'REJECTED'
+    | 'REOPENED';
+  adminId?: string | null;
+  adminRemarks?: string;
+  adminVerifiedAt?: string;
+  citizenFeedback?: CitizenResolutionFeedback | null;
+  updatedAt: string;
 }
 
 export interface UpdateProfilePayload {

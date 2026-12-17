@@ -12,10 +12,27 @@ export const COMPLAINT_STATUSES = [
   'In Review',
   'Assigned',
   'In Progress',
+  'Work Reported Completed',
+  'Pending Admin Verification',
+  'Verified Completed',
+  'Reopened',
   'Resolved',
   'Closed',
 ] as const;
 export type ComplaintStatus = (typeof COMPLAINT_STATUSES)[number];
+
+export const EVIDENCE_TYPES = ['CITIZEN', 'BEFORE', 'AFTER'] as const;
+export type EvidenceType = (typeof EVIDENCE_TYPES)[number];
+
+export const VERIFICATION_STATUSES = [
+  'DRAFT',
+  'PENDING_ADMIN_VERIFICATION',
+  'VERIFIED_COMPLETED',
+  'ADDITIONAL_EVIDENCE_REQUESTED',
+  'REJECTED',
+  'REOPENED',
+] as const;
+export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
 export const DEFAULT_DEPARTMENTS = [
   { name: 'Water', code: 'WATER', description: 'Water supply, pipelines, and contamination' },
@@ -64,6 +81,14 @@ export interface GeoPoint {
   coordinates: [number, number]; // [longitude, latitude]
 }
 
+export interface LocationDetails {
+  area?: string;
+  district?: string;
+  state?: string;
+  pinCode?: string;
+  accuracyMeters?: number;
+}
+
 export interface ComplaintDocument {
   _id?: ObjectId;
   referenceId: string;
@@ -77,6 +102,7 @@ export interface ComplaintDocument {
   aiAnalysisId?: ObjectId;
   location?: GeoPoint;
   address?: string;
+  locationDetails?: LocationDetails;
   attachments: AttachmentMetadata[];
   createdAt: Date;
   updatedAt: Date;
@@ -155,6 +181,110 @@ export interface AuditLogDocument {
   updatedAt: Date;
 }
 
+export interface ResolutionEvidenceItem {
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  evidenceType: EvidenceType;
+  uploadedById: ObjectId;
+  uploadedAt: Date;
+  gps?: {
+    latitude: number;
+    longitude: number;
+    accuracyMeters?: number;
+  };
+}
+
+export interface InspectionLocationRecord {
+  latitude?: number;
+  longitude?: number;
+  accuracyMeters?: number;
+  address?: string;
+  inspectionNotes?: string;
+  manualCorrectionNote?: string;
+  capturedAt?: Date;
+}
+
+export interface AiVisualAnalysisRecord {
+  visual_summary: string;
+  problem_summary?: string;
+  visible_observations?: string[];
+  observed_issues: string[];
+  possible_cause: string;
+  possible_causes?: string[];
+  suggested_actions: string[];
+  suggested_solutions?: string[];
+  recommended_actions?: string[];
+  required_materials_if_identifiable?: string[];
+  visible_safety_concerns: string[];
+  potential_safety_risks?: string[];
+  further_inspection_required?: boolean;
+  evidence_quality: 'HIGH' | 'MEDIUM' | 'LOW' | 'INSUFFICIENT';
+  confidence: number;
+  requires_human_review: boolean;
+  limitations: string;
+  provider: string;
+  analyzedAt: Date;
+}
+
+export interface AiComparisonRecord {
+  before_observations: string[];
+  after_observations: string[];
+  visible_changes: string[];
+  visible_improvements?: string[];
+  remaining_issues?: string[];
+  comparison_summary?: string;
+  apparent_improvement:
+    | 'VISIBLE_IMPROVEMENT'
+    | 'PARTIAL_IMPROVEMENT'
+    | 'NO_CLEAR_IMPROVEMENT'
+    | 'INSUFFICIENT_EVIDENCE'
+    | 'HUMAN_REVIEW_REQUIRED';
+  remaining_visible_issues: string[];
+  evidence_quality?: 'HIGH' | 'MEDIUM' | 'LOW' | 'INSUFFICIENT';
+  evidence_sufficiency: 'SUFFICIENT' | 'PARTIAL' | 'INSUFFICIENT';
+  confidence: number;
+  requires_admin_verification: boolean;
+  limitations: string;
+  provider: string;
+  comparedAt: Date;
+}
+
+export interface CitizenResolutionFeedback {
+  solved: boolean;
+  comment?: string;
+  submittedAt: Date;
+}
+
+export interface ComplaintResolutionReportDocument {
+  _id?: ObjectId;
+  complaintId: ObjectId;
+  officerId: ObjectId;
+  beforeEvidence: ResolutionEvidenceItem[];
+  afterEvidence: ResolutionEvidenceItem[];
+  inspectionLocation?: InspectionLocationRecord;
+  inspectionTimestamp?: Date;
+  workDescription?: string;
+  materialsUsed?: string;
+  actionsTaken?: string;
+  workStartedAt?: Date;
+  workCompletedAt?: Date;
+  remainingIssues?: string;
+  followUpRequired?: boolean;
+  photoExceptionReason?: string;
+  aiVisualAnalysis?: AiVisualAnalysisRecord;
+  aiComparisonResult?: AiComparisonRecord;
+  officerRemarks?: string;
+  verificationStatus: VerificationStatus;
+  adminId?: ObjectId;
+  adminRemarks?: string;
+  adminVerifiedAt?: Date;
+  citizenFeedback?: CitizenResolutionFeedback;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 // ============================================================================
 // Zod Request Validation Schemas
 // ============================================================================
@@ -186,6 +316,15 @@ export const createComplaintSchema = z.object({
   department: z.string().trim().min(2).max(60).optional(),
   urgency: z.enum(URGENCY_LEVELS).optional(),
   address: z.string().trim().max(300).optional(),
+  locationDetails: z
+    .object({
+      area: z.string().trim().max(120).optional(),
+      district: z.string().trim().max(120).optional(),
+      state: z.string().trim().max(120).optional(),
+      pinCode: z.string().trim().max(20).optional(),
+      accuracyMeters: z.number().min(0).max(100000).optional(),
+    })
+    .optional(),
   location: z
     .object({
       type: z.literal('Point'),
@@ -224,4 +363,51 @@ export const createOfficerSchema = z.object({
   password: z.string().min(8).max(128),
   department: z.string().trim().min(2).max(60),
   phone: z.string().trim().min(7).max(20).optional(),
+});
+
+export const fieldInspectionSchema = z.object({
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
+  accuracyMeters: z.number().min(0).max(100000).optional(),
+  address: z.string().trim().max(300).optional(),
+  inspectionNotes: z.string().trim().max(1500).optional(),
+  manualCorrectionNote: z.string().trim().max(500).optional(),
+  inspectionTimestamp: z.string().datetime().optional(),
+});
+
+export const workProgressSchema = z.object({
+  status: z.enum(['In Progress', 'Work Reported Completed']).optional(),
+  workDescription: z.string().trim().min(5).max(3000),
+  materialsUsed: z.string().trim().max(1000).optional(),
+  actionsTaken: z.string().trim().max(2000).optional(),
+  workStartedAt: z.string().datetime().optional(),
+  workCompletedAt: z.string().datetime().optional(),
+  remainingIssues: z.string().trim().max(1500).optional(),
+  followUpRequired: z.boolean().optional(),
+  officerRemarks: z.string().trim().max(1500).optional(),
+});
+
+export const resolutionReportSchema = z.object({
+  workDescription: z.string().trim().min(10).max(3000),
+  materialsUsed: z.string().trim().max(1000).optional(),
+  actionsTaken: z.string().trim().max(2000).optional(),
+  remainingIssues: z.string().trim().max(1500).optional(),
+  followUpRequired: z.boolean().optional(),
+  officerRemarks: z.string().trim().min(3).max(1500),
+  photoExceptionReason: z.string().trim().max(500).optional(),
+});
+
+export const adminVerificationSchema = z.object({
+  action: z.enum([
+    'VERIFY_COMPLETION',
+    'REQUEST_ADDITIONAL_EVIDENCE',
+    'REJECT_REPORT',
+    'REOPEN_COMPLAINT',
+  ]),
+  reason: z.string().trim().min(3).max(1500),
+});
+
+export const citizenFeedbackSchema = z.object({
+  solved: z.boolean(),
+  comment: z.string().trim().max(1000).optional(),
 });

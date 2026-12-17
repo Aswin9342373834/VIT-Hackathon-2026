@@ -112,6 +112,116 @@
       }
     </div>
 
+    <!-- Permitted Resolution Summary -->
+    @if (resolutionReport(); as rep) {
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        @if (rep.verificationStatus === 'VERIFIED_COMPLETED') {
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+            YOUR COMPLAINT HAS BEEN VERIFIED
+            @if (rep.adminVerifiedAt) {
+              <span class="block text-xs font-normal text-emerald-700 mt-0.5">
+                Verified on {{ rep.adminVerifiedAt | date: 'medium' }}
+              </span>
+            }
+          </div>
+        }
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-[#0f2942]">Resolution &amp; Verification Progress</h2>
+          <span class="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+            {{ rep.verificationStatus }}
+          </span>
+        </div>
+
+        @if (rep.workDescription) {
+          <div>
+            <p class="text-xs font-semibold text-slate-700">Work Performed</p>
+            <p class="mt-1 text-sm text-slate-700">{{ rep.workDescription }}</p>
+          </div>
+        }
+
+        @if (rep.adminRemarks) {
+          <div>
+            <p class="text-xs font-semibold text-slate-700">Admin Verification Remarks</p>
+            <p class="mt-1 text-sm text-slate-700">{{ rep.adminRemarks }}</p>
+          </div>
+        }
+
+        @if (rep.beforeEvidence.length > 0 || rep.afterEvidence.length > 0) {
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            <div>
+              <p class="text-xs font-semibold text-slate-700 mb-2">Before-Work Evidence ({{ rep.beforeEvidence.length }})</p>
+              <div class="grid grid-cols-2 gap-2">
+                @for (item of rep.beforeEvidence; track item.filename) {
+                  <div class="rounded-lg border border-slate-200 p-2 text-xs">
+                    @if (previewUrls()[item.filename]; as url) {
+                      <img [src]="url" [alt]="item.originalName" class="h-24 w-full rounded object-cover mb-1" />
+                    }
+                    <p class="truncate">{{ item.originalName }}</p>
+                  </div>
+                }
+              </div>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-slate-700 mb-2">After-Work Evidence ({{ rep.afterEvidence.length }})</p>
+              <div class="grid grid-cols-2 gap-2">
+                @for (item of rep.afterEvidence; track item.filename) {
+                  <div class="rounded-lg border border-slate-200 p-2 text-xs">
+                    @if (previewUrls()[item.filename]; as url) {
+                      <img [src]="url" [alt]="item.originalName" class="h-24 w-full rounded object-cover mb-1" />
+                    }
+                    <p class="truncate">{{ item.originalName }}</p>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (rep.verificationStatus === 'VERIFIED_COMPLETED') {
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+            <h3 class="text-sm font-bold text-[#0f2942]">IS YOUR PROBLEM SOLVED?</h3>
+            @if (feedbackSuccess()) {
+              <p class="text-xs font-medium text-emerald-800">{{ feedbackSuccess() }}</p>
+            }
+            @if (rep.citizenFeedback; as fb) {
+              <p class="text-xs text-slate-700">
+                Recorded feedback: <strong>{{ fb.solved ? 'Yes, problem is solved' : 'No, problem is still present' }}</strong>
+                @if (fb.comment) { — {{ fb.comment }} }
+              </p>
+            } @else {
+              <form [formGroup]="feedbackForm" class="space-y-2">
+                <input
+                  type="text"
+                  formControlName="comment"
+                  placeholder="Optional comment about the resolution"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                />
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    (click)="submitCitizenFeedback(true)"
+                    [disabled]="isSubmittingFeedback()"
+                    class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                  >
+                    Yes, my problem is solved
+                  </button>
+                  <button
+                    type="button"
+                    (click)="submitCitizenFeedback(false)"
+                    [disabled]="isSubmittingFeedback()"
+                    class="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60"
+                  >
+                    No, my problem is still present
+                  </button>
+                </div>
+              </form>
+            }
+          </div>
+        }
+      </div>
+    }
+
     <!-- Status Timeline -->
     <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <h2 class="text-base font-bold text-[#0f2942]">Status History</h2>

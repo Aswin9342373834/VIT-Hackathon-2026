@@ -1,0 +1,90 @@
+{
+  "test_records": 104,
+  "existing_prod_on_combined_test": {
+    "model_version": "multilingual-tfidf-logreg-v2.0.0",
+    "department": {
+      "accuracy": 0.7019,
+      "precision_macro": 0.653,
+      "recall_macro": 0.6826,
+      "macro_f1": 0.653,
+      "per_class_f1": {
+        "Electricity": 0.6818,
+        "Health": 0.8,
+        "Police": 0.3333,
+        "Roads": 0.6154,
+        "Sanitation": 0.8421,
+        "Water": 0.6452
+      },
+      "per_class_recall": {
+        "Electricity": 0.625,
+        "Health": 0.9091,
+        "Police": 0.5,
+        "Roads": 0.7059,
+        "Sanitation": 0.8,
+        "Water": 0.5556
+      }
+    },
+    "urgency": {
+      "accuracy": 0.1538,
+      "precision_macro": 0.3998,
+      "recall_macro": 0.2704,
+      "macro_f1": 0.1471,
+      "per_class_f1": {
+        "LOW": 0.1538,
+        "MEDIUM": 0.0408,
+        "HIGH": 0.2899,
+        "CRITICAL": 0.1039
+      },
+      "per_class_recall": {
+        "LOW": 0.1667,
+        "MEDIUM": 0.0208,
+        "HIGH": 0.2273,
+        "CRITICAL": 0.6667
+      }
+    },
+    "critical_recall": 0.6667
+  },
+  "experimental_combined_on_combined_test": {
+    "department": {
+      "accuracy": 0.9135,
+      "precision_macro": 0.7753,
+      "recall_macro": 0.7886,
+      "macro_f1": 0.7797,
+      "per_class_f1": {
+        "Electricity": 0.96,
+        "Health": 1.0,
+        "Police": 0.0,
+        "Roads": 0.8387,
+        "Sanitation": 0.9062,
+        "Water": 0.973
+      },
+      "per_class_recall": {
+        "Electricity": 1.0,
+        "Health": 1.0,
+        "Police": 0.0,
+        "Roads": 0.7647,
+        "Sanitation": 0.9667,
+        "Water": 1.0
+      }
+    },
+    "urgency": {
+      "accuracy": 0.75,
+      "precision_macro": 0.8675,
+      "recall_macro": 0.6785,
+      "macro_f1": 0.7423,
+      "per_class_f1": {
+        "LOW": 0.8,
+        "MEDIUM": 0.7527,
+        "HIGH": 0.75,
+        "CRITICAL": 0.6667
+      },
+      "per_class_recall": {
+        "LOW": 0.6667,
+        "MEDIUM": 0.7292,
+        "HIGH": 0.8182,
+        "CRITICAL": 0.5
+      }
+    },
+    "critical_recall": 0.5
+  }
+}

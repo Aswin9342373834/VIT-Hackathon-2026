@@ -2,9 +2,33 @@
   <div>
     <h1 class="text-2xl font-bold text-[#0f2942]">Submit a Grievance</h1>
     <p class="mt-1 text-sm text-slate-600">
-      Describe your civic issue clearly and attach supporting evidence (JPG, PNG, WEBP, or PDF up to 5 MB).
+      Complete the guided steps below. Evidence photos and GPS location are optional.
     </p>
   </div>
+
+  <!-- Step Indicator -->
+  <nav aria-label="Submission steps" class="grid grid-cols-4 gap-2">
+    @for (step of [
+      { n: 1, label: '1. Details' },
+      { n: 2, label: '2. Evidence' },
+      { n: 3, label: '3. Location' },
+      { n: 4, label: '4. Review' }
+    ]; track step.n) {
+      <button
+        type="button"
+        (click)="goToStep($any(step.n))"
+        [class]="
+          currentStep() === step.n
+            ? 'rounded-xl border-2 border-[#0f2942] bg-[#0f2942] px-3 py-2 text-xs font-semibold text-white shadow-sm'
+            : currentStep() > step.n
+              ? 'rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800'
+              : 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-500'
+        "
+      >
+        {{ step.label }}
+      </button>
+    }
+  </nav>
 
   @if (submittedComplaint(); as created) {
     <div role="status" class="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 space-y-3">
@@ -14,9 +38,7 @@
           {{ created.referenceId }}
         </span>
       </div>
-      <p class="text-sm text-emerald-800">
-        <strong>Title:</strong> {{ created.title }}
-      </p>
+      <p class="text-sm text-emerald-800"><strong>Title:</strong> {{ created.title }}</p>
       <p class="text-sm text-emerald-800">
         <strong>Department:</strong> {{ created.department }} • <strong>Status:</strong> {{ created.status }}
       </p>
@@ -32,7 +54,7 @@
           [routerLink]="['/citizen/complaints', created.id]"
           class="rounded-lg border border-emerald-300 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
         >
-          View Details
+          View Details &amp; AI Triage
         </a>
       </div>
     </div>
@@ -44,132 +66,284 @@
     </div>
   }
 
-  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5" novalidate>
-    <div>
-      <label for="grievance-title" class="block text-sm font-medium text-slate-700">Complaint Title</label>
-      <input
-        id="grievance-title"
-        type="text"
-        formControlName="title"
-        placeholder="e.g., Broken water main near Anna Nagar Bus Stop"
-        class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-      />
-      @if (form.controls.title.touched && form.controls.title.invalid) {
-        <p class="mt-1 text-xs text-red-600">Title must be between 5 and 200 characters.</p>
-      }
-    </div>
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-6" novalidate>
+    <!-- STEP 1: Complaint Information -->
+    @if (currentStep() === 1) {
+      <div class="space-y-5">
+        <h2 class="text-base font-bold text-[#0f2942]">Step 1: Complaint Information</h2>
 
-    <div>
-      <label for="grievance-dept" class="block text-sm font-medium text-slate-700">Department / Category</label>
-      <select
-        id="grievance-dept"
-        formControlName="department"
-        class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-      >
-        @for (cat of categories(); track cat) {
-          <option [value]="cat">{{ cat }}</option>
-        }
-      </select>
-    </div>
-
-    <div>
-      <label for="grievance-desc" class="block text-sm font-medium text-slate-700">Detailed Description</label>
-      <textarea
-        id="grievance-desc"
-        rows="4"
-        formControlName="description"
-        placeholder="Describe what happened, exact location landmarks, and how long the issue has persisted..."
-        class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-      ></textarea>
-      @if (form.controls.description.touched && form.controls.description.invalid) {
-        <p class="mt-1 text-xs text-red-600">Description must be at least 10 characters.</p>
-      }
-    </div>
-
-    <div>
-      <label for="grievance-address" class="block text-sm font-medium text-slate-700">Location / Address (Optional)</label>
-      <input
-        id="grievance-address"
-        type="text"
-        formControlName="address"
-        placeholder="Street, Ward number, Landmark"
-        class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-      />
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <div>
-        <label for="grievance-lat" class="block text-sm font-medium text-slate-700">Latitude (Optional)</label>
-        <input
-          id="grievance-lat"
-          type="text"
-          formControlName="latitude"
-          placeholder="12.8406"
-          class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-        />
-      </div>
-      <div>
-        <label for="grievance-lng" class="block text-sm font-medium text-slate-700">Longitude (Optional)</label>
-        <input
-          id="grievance-lng"
-          type="text"
-          formControlName="longitude"
-          placeholder="80.1534"
-          class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-        />
-      </div>
-    </div>
-
-    <div>
-      <label for="grievance-files" class="block text-sm font-medium text-slate-700">
-        Evidence Attachments (Optional, up to 3 files: JPG, PNG, WEBP, PDF, max 5 MB each)
-      </label>
-      <input
-        id="grievance-files"
-        type="file"
-        multiple
-        accept=".jpg,.jpeg,.png,.webp,.pdf"
-        (change)="onFilesSelected($event)"
-        class="mt-1.5 block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-teal-50 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-teal-800 hover:file:bg-teal-100"
-      />
-      @if (fileError()) {
-        <p class="mt-1.5 text-xs text-red-600">{{ fileError() }}</p>
-      }
-      @if (selectedFiles().length > 0) {
-        <ul class="mt-2 space-y-1">
-          @for (file of selectedFiles(); track file.name; let i = $index) {
-            <li class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-700 border border-slate-200">
-              <span>{{ file.name }} ({{ (file.size / 1024).toFixed(1) }} KB)</span>
-              <button type="button" (click)="removeFile(i)" class="text-red-600 hover:underline">Remove</button>
-            </li>
+        <div>
+          <label for="grievance-title" class="block text-sm font-medium text-slate-700">Complaint Title</label>
+          <input
+            id="grievance-title"
+            type="text"
+            formControlName="title"
+            placeholder="e.g., Broken water main near Anna Nagar Bus Stop"
+            class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+          />
+          @if (form.controls.title.touched && form.controls.title.invalid) {
+            <p class="mt-1 text-xs text-red-600">Title must be between 5 and 200 characters.</p>
           }
-        </ul>
-      }
-    </div>
-
-    @if (uploadProgress() !== null) {
-      <div>
-        <div class="flex justify-between text-xs text-slate-600 mb-1">
-          <span>Uploading attachments...</span>
-          <span>{{ uploadProgress() }}%</span>
         </div>
-        <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
-          <div class="h-full bg-teal-600 transition-all" [style.width.%]="uploadProgress()"></div>
+
+        <div>
+          <label for="grievance-dept" class="block text-sm font-medium text-slate-700">Department / Category</label>
+          <select
+            id="grievance-dept"
+            formControlName="department"
+            class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+          >
+            @for (cat of categories(); track cat) {
+              <option [value]="cat">{{ cat }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label for="grievance-desc" class="block text-sm font-medium text-slate-700">Detailed Description</label>
+          <textarea
+            id="grievance-desc"
+            rows="4"
+            formControlName="description"
+            placeholder="Describe what happened, landmarks, and how long the issue has persisted..."
+            class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+          ></textarea>
+          @if (form.controls.description.touched && form.controls.description.invalid) {
+            <p class="mt-1 text-xs text-red-600">Description must be at least 10 characters.</p>
+          }
+        </div>
+
+        <div class="flex justify-end">
+          <button type="button" (click)="nextStep()" class="rounded-lg bg-[#0f2942] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#163a5c]">
+            Next: Evidence (Optional) →
+          </button>
         </div>
       </div>
     }
 
-    <button
-      type="submit"
-      [disabled]="isSubmitting()"
-      class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-[#0f2942] px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#163a5c] disabled:opacity-60"
-    >
-      @if (isSubmitting()) {
-        <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
-        <span>Submitting Grievance...</span>
-      } @else {
-        <span>Submit Grievance</span>
-      }
-    </button>
+    <!-- STEP 2: Optional Evidence Attachment -->
+    @if (currentStep() === 2) {
+      <div class="space-y-5">
+        <div>
+          <h2 class="text-base font-bold text-[#0f2942]">Step 2: Evidence Attachment (Optional)</h2>
+          <p class="mt-1 text-xs text-slate-600">
+            Accepted: JPG, PNG, WEBP, PDF • Max 5 MB per file • Up to 3 files. You may skip this step.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            (click)="openCamera()"
+            class="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-semibold text-[#0f2942] hover:bg-slate-100"
+          >
+            Take Photo (Camera)
+          </button>
+          <label class="cursor-pointer rounded-xl border border-teal-300 bg-teal-50/70 px-4 py-3 text-center text-sm font-semibold text-teal-900 hover:bg-teal-100">
+            Upload from Gallery / Files
+            <input
+              id="grievance-files"
+              type="file"
+              multiple
+              accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+              (change)="onFilesSelected($event)"
+              class="sr-only"
+            />
+          </label>
+        </div>
+
+        @if (cameraError()) {
+          <p role="alert" class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            {{ cameraError() }}
+          </p>
+        }
+
+        @if (cameraOpen()) {
+          <div class="rounded-xl border border-slate-200 bg-slate-900 p-3 space-y-3">
+            <video #cameraVideo autoplay playsinline class="w-full max-h-64 rounded-lg object-cover"></video>
+            <div class="flex gap-2 justify-end">
+              <button type="button" (click)="stopCamera()" class="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white">
+                Cancel
+              </button>
+              <button type="button" (click)="captureCameraPhoto()" class="rounded-lg bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white">
+                Capture Photo
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (fileError()) {
+          <p role="alert" class="text-xs text-red-600">{{ fileError() }}</p>
+        }
+
+        @if (attachments().length > 0) {
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            @for (item of attachments(); track item.file.name; let i = $index) {
+              <div class="rounded-xl border border-slate-200 p-2.5 bg-slate-50 space-y-2">
+                @if (item.previewUrl) {
+                  <img [src]="item.previewUrl" [alt]="item.file.name" class="h-24 w-full rounded-lg object-cover" />
+                } @else {
+                  <div class="h-24 w-full rounded-lg bg-slate-200 flex items-center justify-center text-xs font-semibold text-slate-700">
+                    PDF Document
+                  </div>
+                }
+                <div class="flex items-center justify-between gap-2">
+                  <span class="truncate text-xs text-slate-700">{{ item.file.name }}</span>
+                  <button type="button" (click)="removeAttachment(i)" class="text-xs font-semibold text-red-600 hover:underline">
+                    Remove
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <div class="flex justify-between pt-2">
+          <button type="button" (click)="prevStep()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">
+            ← Back
+          </button>
+          <button type="button" (click)="nextStep()" class="rounded-lg bg-[#0f2942] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#163a5c]">
+            Next: Location (Optional) →
+          </button>
+        </div>
+      </div>
+    }
+
+    <!-- STEP 3: Optional GPS & Manual Location -->
+    @if (currentStep() === 3) {
+      <div class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-[#0f2942]">Step 3: Location Capture (Optional)</h2>
+            <p class="mt-1 text-xs text-slate-600">Use GPS only if permitted, or enter location details manually.</p>
+          </div>
+          <button
+            type="button"
+            (click)="useCurrentLocation()"
+            [disabled]="isLocating()"
+            class="rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+          >
+            {{ isLocating() ? 'Detecting GPS...' : 'Use Current Location' }}
+          </button>
+        </div>
+
+        @if (locationMessage()) {
+          <div class="rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs text-teal-800 flex items-center justify-between">
+            <span>{{ locationMessage() }}</span>
+            <button type="button" (click)="clearGps()" class="font-semibold underline">Clear GPS</button>
+          </div>
+        }
+        @if (locationError()) {
+          <p role="alert" class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-800">
+            {{ locationError() }}
+          </p>
+        }
+
+        @if (mapPreviewUrl(); as mapUrl) {
+          <div class="overflow-hidden rounded-xl border border-slate-200">
+            <iframe [src]="mapUrl" title="Location Map Preview" class="h-48 w-full border-0" loading="lazy"></iframe>
+          </div>
+        }
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label for="grievance-address" class="block text-xs font-medium text-slate-700">Street Address / Landmark</label>
+            <input id="grievance-address" type="text" formControlName="address" placeholder="Street, Door no., Landmark" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="grievance-area" class="block text-xs font-medium text-slate-700">Area / Locality</label>
+            <input id="grievance-area" type="text" [formControl]="locationForm.controls.area" placeholder="e.g., Anna Nagar" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="grievance-district" class="block text-xs font-medium text-slate-700">District</label>
+            <input id="grievance-district" type="text" [formControl]="locationForm.controls.district" placeholder="e.g., Chennai" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="grievance-state" class="block text-xs font-medium text-slate-700">State</label>
+            <input id="grievance-state" type="text" [formControl]="locationForm.controls.state" placeholder="e.g., Tamil Nadu" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="grievance-pin" class="block text-xs font-medium text-slate-700">PIN Code</label>
+            <input id="grievance-pin" type="text" [formControl]="locationForm.controls.pinCode" placeholder="e.g., 600040" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="grievance-lat" class="block text-xs font-medium text-slate-700">Latitude (Optional)</label>
+            <input id="grievance-lat" type="text" formControlName="latitude" placeholder="13.0827" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="grievance-lng" class="block text-xs font-medium text-slate-700">Longitude (Optional)</label>
+            <input id="grievance-lng" type="text" formControlName="longitude" placeholder="80.2707" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div class="flex justify-between pt-2">
+          <button type="button" (click)="prevStep()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">
+            ← Back
+          </button>
+          <button type="button" (click)="nextStep()" class="rounded-lg bg-[#0f2942] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#163a5c]">
+            Next: Review &amp; Submit →
+          </button>
+        </div>
+      </div>
+    }
+
+    <!-- STEP 4: Review & Submit -->
+    @if (currentStep() === 4) {
+      <div class="space-y-5">
+        <h2 class="text-base font-bold text-[#0f2942]">Step 4: Review &amp; Submit</h2>
+
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5 text-sm">
+          <div class="flex justify-between">
+            <span class="font-semibold text-[#0f2942]">{{ form.controls.title.value }}</span>
+            <button type="button" (click)="goToStep(1)" class="text-xs font-semibold text-teal-700 hover:underline">Edit</button>
+          </div>
+          <p class="text-xs text-slate-600">Department: <strong>{{ form.controls.department.value }}</strong></p>
+          <p class="text-xs text-slate-700">{{ form.controls.description.value }}</p>
+          <div class="pt-2 border-t border-slate-200 flex justify-between text-xs text-slate-600">
+            <span>Evidence: {{ attachments().length }} file(s) attached</span>
+            <button type="button" (click)="goToStep(2)" class="font-semibold text-teal-700 hover:underline">Edit</button>
+          </div>
+          <div class="flex justify-between text-xs text-slate-600">
+            <span>
+              Location: {{ form.controls.address.value || locationForm.controls.area.value || 'Not specified' }}
+              @if (form.controls.latitude.value && form.controls.longitude.value) {
+                ({{ form.controls.latitude.value }}, {{ form.controls.longitude.value }})
+              }
+            </span>
+            <button type="button" (click)="goToStep(3)" class="font-semibold text-teal-700 hover:underline">Edit</button>
+          </div>
+        </div>
+
+        @if (uploadProgress() !== null) {
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs text-slate-600">
+              <span>Uploading evidence...</span>
+              <span>{{ uploadProgress() }}%</span>
+            </div>
+            <div class="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
+              <div class="h-2 bg-teal-600 transition-all" [style.width.%]="uploadProgress()"></div>
+            </div>
+          </div>
+        }
+
+        <div class="flex justify-between pt-2">
+          <button type="button" (click)="prevStep()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">
+            ← Back
+          </button>
+          <button
+            type="submit"
+            [disabled]="isSubmitting()"
+            class="inline-flex items-center gap-2 rounded-lg bg-[#0f2942] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#163a5c] disabled:opacity-60"
+          >
+            @if (isSubmitting()) {
+              <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+              <span>Submitting...</span>
+            } @else {
+              <span>Submit Grievance</span>
+            }
+          </button>
+        </div>
+      </div>
+    }
   </form>
 </div>

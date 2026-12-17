@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     gemini_embedding_model: str = "text-embedding-004"
 
+    openai_api_key: str = ""
+    openai_vision_model: str = "gpt-4o-mini"
+
     mongodb_uri: str = ""
     mongodb_db_name: str = "hackathon_db"
     internal_service_token: str = ""

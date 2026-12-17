@@ -146,3 +146,44 @@ def test_invalid_inputs_and_missing_model_artifacts() -> None:
     finally:
         triage_service.bundle_path = original_path
         triage_service._bundle = original_bundle
+
+
+def test_hindi_telugu_and_cross_lingual_duplicate() -> None:
+    hi_res = client.post(
+        "/triage/analyze",
+        headers=AUTH_HEADERS,
+        json={
+            "complaint_id": "JS-HI-1",
+            "complaint_text": "Ward 4 के पास बिजली का तार टूटकर गीली सड़क पर गिर गया है और चिंगारी निकल रही है।",
+            "existing_complaints": [
+                {
+                    "complaint_id": "JS-EN-1",
+                    "text": "Live overhead electric wire snapped near Ward 4 and is sparking on wet road.",
+                    "summary": "Snapped live electric wire sparking near Ward 4.",
+                    "department": "Electricity",
+                    "reference_id": "JS-2026-REF1",
+                }
+            ],
+            "similarity_threshold": 0.20,
+        },
+    )
+    assert hi_res.status_code == 200
+    hi_body = hi_res.json()
+    assert hi_body["predicted_department"] == "Electricity"
+    assert hi_body["detected_language"] == "hi"
+    assert hi_body["translated_text"] is not None
+    assert any(m["complaint_id"] == "JS-EN-1" for m in hi_body["similar_complaints"])
+
+    te_res = client.post(
+        "/triage/analyze",
+        headers=AUTH_HEADERS,
+        json={
+            "complaint_id": "JS-TE-1",
+            "complaint_text": "Ward 8 లో డెంగ్యూ జ్వరం కేసులు పెరుగుతున్నాయి, వెంటనే ఫాగింగ్ చేయండి.",
+        },
+    )
+    assert te_res.status_code == 200
+    te_body = te_res.json()
+    assert te_body["predicted_department"] == "Health"
+    assert te_body["detected_language"] == "te"
+    assert te_body["translated_text"] is not None

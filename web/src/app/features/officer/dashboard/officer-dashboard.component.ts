@@ -1,9 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { RealtimeService } from '../../../core/services/realtime.service';
 import { StatusBadgeComponent } from '../../citizen/components/status-badge.component';
 import {
   COMPLAINT_STATUSES,
@@ -19,9 +20,11 @@ import { OfficerService } from '../services/officer.service';
   imports: [RouterLink, DatePipe, StatusBadgeComponent],
   templateUrl: './officer-dashboard.component.html',
 })
-export class OfficerDashboardComponent implements OnInit {
+export class OfficerDashboardComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly officerService = inject(OfficerService);
+  private readonly realtimeService = inject(RealtimeService);
+  private realtimeSub?: Subscription;
 
   readonly user = this.authService.currentUser;
   readonly complaints = signal<ComplaintItem[]>([]);
@@ -70,6 +73,14 @@ export class OfficerDashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadDashboard();
+    this.realtimeService.connect();
+    this.realtimeSub = this.realtimeService.events$.subscribe(() => {
+      this.loadDashboard();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.realtimeSub?.unsubscribe();
   }
 
   loadDashboard(): void {

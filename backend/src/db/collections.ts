@@ -4,6 +4,7 @@ import type {
   AuditLogDocument,
   ComplaintAssignmentDocument,
   ComplaintDocument,
+  ComplaintResolutionReportDocument,
   ComplaintStatusHistoryDocument,
   DepartmentDocument,
   NotificationDocument,
@@ -16,6 +17,7 @@ export interface Collections {
   complaints: Collection<ComplaintDocument>;
   complaintAssignments: Collection<ComplaintAssignmentDocument>;
   complaintStatusHistory: Collection<ComplaintStatusHistoryDocument>;
+  complaintResolutionReports: Collection<ComplaintResolutionReportDocument>;
   aiAnalysisResults: Collection<AiAnalysisResultDocument>;
   notifications: Collection<NotificationDocument>;
   auditLogs: Collection<AuditLogDocument>;
@@ -28,6 +30,9 @@ export function getCollections(db: Db): Collections {
     complaints: db.collection<ComplaintDocument>('complaints'),
     complaintAssignments: db.collection<ComplaintAssignmentDocument>('complaint_assignments'),
     complaintStatusHistory: db.collection<ComplaintStatusHistoryDocument>('complaint_status_history'),
+    complaintResolutionReports: db.collection<ComplaintResolutionReportDocument>(
+      'complaint_resolution_reports',
+    ),
     aiAnalysisResults: db.collection<AiAnalysisResultDocument>('ai_analysis_results'),
     notifications: db.collection<NotificationDocument>('notifications'),
     auditLogs: db.collection<AuditLogDocument>('audit_logs'),
@@ -54,6 +59,8 @@ export async function ensureDatabaseIndexes(db: Db): Promise<void> {
     c.complaintAssignments.createIndex({ officerId: 1 }),
 
     c.complaintStatusHistory.createIndex({ complaintId: 1, createdAt: 1 }),
+    c.complaintResolutionReports.createIndex({ complaintId: 1 }, { unique: true }),
+    c.complaintResolutionReports.createIndex({ officerId: 1, verificationStatus: 1 }),
     c.aiAnalysisResults.createIndex({ complaintId: 1 }, { unique: true }),
 
     c.notifications.createIndex({ userId: 1, isRead: 1, createdAt: -1 }),

@@ -1,160 +1,116 @@
 {
-  "model_version": "baseline-tfidf-logreg-v1.0.0",
-  "dataset": "synthetic (200 records)",
-  "train_size": 160,
-  "test_size": 40,
-  "avg_inference_latency_ms": 0.815,
-  "department": {
-    "labels": [
-      "Electricity",
-      "Health",
-      "Police",
-      "Roads",
-      "Sanitation",
-      "Water"
-    ],
-    "accuracy": 1.0,
-    "precision_macro": 1.0,
-    "recall_macro": 1.0,
-    "macro_f1": 1.0,
-    "per_class_precision": {
-      "Electricity": 1.0,
-      "Health": 1.0,
-      "Police": 1.0,
-      "Roads": 1.0,
-      "Sanitation": 1.0,
-      "Water": 1.0
+  "dataset_total": 1200,
+  "train_records": 960,
+  "test_records": 240,
+  "model_version": "multilingual-tfidf-logreg-v2.0.0",
+  "bundle_size_mb": 0.78,
+  "peak_load_memory_mb": 3.868,
+  "mean_inference_latency_ms": 1.211,
+  "baseline_v1": {
+    "department": {
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "macro_f1": 1.0,
+      "per_class_f1": {
+        "Electricity": 1.0,
+        "Health": 1.0,
+        "Police": 1.0,
+        "Roads": 1.0,
+        "Sanitation": 1.0,
+        "Water": 1.0
+      },
+      "per_class_recall": {
+        "Electricity": 1.0,
+        "Health": 1.0,
+        "Police": 1.0,
+        "Roads": 1.0,
+        "Sanitation": 1.0,
+        "Water": 1.0
+      }
     },
-    "per_class_recall": {
-      "Electricity": 1.0,
-      "Health": 1.0,
-      "Police": 1.0,
-      "Roads": 1.0,
-      "Sanitation": 1.0,
-      "Water": 1.0
+    "department_per_language_f1": {
+      "en": 1.0,
+      "hi": 1.0,
+      "ta": 1.0,
+      "ta-en": 1.0,
+      "te": 1.0
     },
-    "per_class_f1": {
-      "Electricity": 1.0,
-      "Health": 1.0,
-      "Police": 1.0,
-      "Roads": 1.0,
-      "Sanitation": 1.0,
-      "Water": 1.0
+    "urgency": {
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "macro_f1": 1.0,
+      "per_class_f1": {
+        "LOW": 1.0,
+        "MEDIUM": 1.0,
+        "HIGH": 1.0,
+        "CRITICAL": 1.0
+      },
+      "per_class_recall": {
+        "LOW": 1.0,
+        "MEDIUM": 1.0,
+        "HIGH": 1.0,
+        "CRITICAL": 1.0
+      }
     },
-    "confusion_matrix": [
-      [
-        7,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      [
-        0,
-        6,
-        0,
-        0,
-        0,
-        0
-      ],
-      [
-        0,
-        0,
-        5,
-        0,
-        0,
-        0
-      ],
-      [
-        0,
-        0,
-        0,
-        7,
-        0,
-        0
-      ],
-      [
-        0,
-        0,
-        0,
-        0,
-        7,
-        0
-      ],
-      [
-        0,
-        0,
-        0,
-        0,
-        0,
-        8
-      ]
-    ]
+    "critical_urgency_recall": 1.0
   },
-  "urgency": {
-    "labels": [
-      "LOW",
-      "MEDIUM",
-      "HIGH",
-      "CRITICAL"
-    ],
-    "accuracy": 0.875,
-    "precision_macro": 0.8617,
-    "recall_macro": 0.9196,
-    "macro_f1": 0.884,
-    "per_class_precision": {
-      "LOW": 0.8,
-      "MEDIUM": 0.9231,
-      "HIGH": 0.8667,
-      "CRITICAL": 0.8571
+  "upgraded_v2": {
+    "department": {
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "macro_f1": 1.0,
+      "per_class_f1": {
+        "Electricity": 1.0,
+        "Health": 1.0,
+        "Police": 1.0,
+        "Roads": 1.0,
+        "Sanitation": 1.0,
+        "Water": 1.0
+      },
+      "per_class_recall": {
+        "Electricity": 1.0,
+        "Health": 1.0,
+        "Police": 1.0,
+        "Roads": 1.0,
+        "Sanitation": 1.0,
+        "Water": 1.0
+      }
     },
-    "per_class_recall": {
-      "LOW": 1.0,
-      "MEDIUM": 0.75,
-      "HIGH": 0.9286,
-      "CRITICAL": 1.0
+    "department_per_language_f1": {
+      "en": 1.0,
+      "hi": 1.0,
+      "ta": 1.0,
+      "ta-en": 1.0,
+      "te": 1.0
     },
-    "per_class_f1": {
-      "LOW": 0.8889,
-      "MEDIUM": 0.8276,
-      "HIGH": 0.8966,
-      "CRITICAL": 0.9231
+    "urgency": {
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "macro_f1": 1.0,
+      "per_class_f1": {
+        "LOW": 1.0,
+        "MEDIUM": 1.0,
+        "HIGH": 1.0,
+        "CRITICAL": 1.0
+      },
+      "per_class_recall": {
+        "LOW": 1.0,
+        "MEDIUM": 1.0,
+        "HIGH": 1.0,
+        "CRITICAL": 1.0
+      }
     },
-    "confusion_matrix": [
-      [
-        4,
-        0,
-        0,
-        0
-      ],
-      [
-        1,
-        12,
-        2,
-        1
-      ],
-      [
-        0,
-        1,
-        13,
-        0
-      ],
-      [
-        0,
-        0,
-        0,
-        6
-      ]
-    ],
-    "critical_recall": 1.0
+    "critical_urgency_recall": 1.0
   },
-  "duplicate_retrieval": {
-    "precision_at_1": 0.9286,
-    "precision_at_k": 0.3333,
-    "recall_at_k": 1.0,
-    "mrr": 0.9524,
-    "k": 3,
-    "evaluated_queries": 14
+  "duplicate_retrieval_test_split": {
+    "precision_at_1": 0.1765,
+    "precision_at_3": 0.098,
+    "recall_at_3": 0.2941,
+    "mrr": 0.2255,
+    "queries": 68
   }
 }

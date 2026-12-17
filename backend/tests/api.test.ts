@@ -365,4 +365,277 @@ describe('JANASETU AI Backend Phase 2 API', () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it('supports optional locationDetails, authorized attachment retrieval, and admin workload analytics', async () => {
+    const c1 = await request(app).post('/api/v1/auth/register').send({
+      name: 'Loc Citizen 1',
+      email: 'loc1@example.com',
+      password: 'Password123!',
+    });
+    const c2 = await request(app).post('/api/v1/auth/register').send({
+      name: 'Loc Citizen 2',
+      email: 'loc2@example.com',
+      password: 'Password123!',
+    });
+    const c1Token = c1.body.data.token as string;
+    const c2Token = c2.body.data.token as string;
+
+    const comp = await request(app)
+      .post('/api/v1/complaints')
+      .set('Authorization', `Bearer ${c1Token}`)
+      .send({
+        title: 'Overflowing drain near Anna Nagar',
+        description: 'Drainage overflowing onto street with strong odor.',
+        department: 'Sanitation',
+        address: '10 Anna Nagar',
+        location: { type: 'Point', coordinates: [80.21, 13.08] },
+        locationDetails: {
+          area: 'Anna Nagar',
+          district: 'Chennai',
+          state: 'Tamil Nadu',
+          pinCode: '600040',
+          accuracyMeters: 12.5,
+        },
+      });
+    assert.equal(comp.status, 201);
+    assert.equal(comp.body.data.locationDetails.pinCode, '600040');
+    const complaintId = comp.body.data.id as string;
+
+    const up = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/attachments`)
+      .set('Authorization', `Bearer ${c1Token}`)
+      .attach('files', Buffer.from([0x89, 0x50, 0x4e, 0x47]), {
+        filename: 'photo.png',
+        contentType: 'image/png',
+      });
+    assert.equal(up.status, 201);
+    const filename = up.body.data.attachments[0].filename as string;
+
+    const ownerFetch = await request(app)
+      .get(`/api/v1/complaints/${complaintId}/attachments/${filename}`)
+      .set('Authorization', `Bearer ${c1Token}`);
+    assert.equal(ownerFetch.status, 200);
+
+    const otherFetch = await request(app)
+      .get(`/api/v1/complaints/${complaintId}/attachments/${filename}`)
+      .set('Authorization', `Bearer ${c2Token}`);
+    assert.equal(otherFetch.status, 403);
+
+    const adminToken = await seedAdmin();
+    const overview = await request(app)
+      .get('/api/v1/analytics/overview')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(overview.status, 200);
+    assert.ok(overview.body.data.usersByRole.citizen >= 2);
+    assert.ok(Array.isArray(overview.body.data.officerWorkload));
+  });
+
+  it('supports officer field inspection, magic-byte validated evidence, resolution report, and admin verification RBAC', async () => {
+    const adminToken = await seedAdmin();
+
+    // Provision two officers in different departments
+    const officerWaterRes = await request(app)
+      .post('/api/v1/users/officers')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Water Field Officer',
+        email: 'water.field@example.com',
+        password: 'Password123!',
+        department: 'Water',
+      });
+    assert.equal(officerWaterRes.status, 201);
+
+    const officerRoadsRes = await request(app)
+      .post('/api/v1/users/officers')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Roads Field Officer',
+        email: 'roads.field@example.com',
+        password: 'Password123!',
+        department: 'Roads',
+      });
+    assert.equal(officerRoadsRes.status, 201);
+
+    const waterLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'water.field@example.com', password: 'Password123!' });
+    const waterToken = waterLogin.body.data.token as string;
+
+    const roadsLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'roads.field@example.com', password: 'Password123!' });
+    const roadsToken = roadsLogin.body.data.token as string;
+
+    const citizenReg = await request(app).post('/api/v1/auth/register').send({
+      name: 'Field Citizen',
+      email: 'field.citizen@example.com',
+      password: 'Password123!',
+    });
+    assert.equal(citizenReg.status, 201);
+    const citizenToken = citizenReg.body.data.token as string;
+    const created = await request(app)
+      .post('/api/v1/complaints')
+      .set('Authorization', `Bearer ${citizenToken}`)
+      .send({
+        title: 'Broken main water valve',
+        description: 'Water gushing from street valve near block B.',
+        department: 'Water',
+        address: 'Block B Avenue',
+      });
+    assert.equal(created.status, 201);
+    const complaintId = created.body.data.id as string;
+
+    // Cross-department officer cannot record field inspection
+    const crossDeptRes = await request(app)
+      .patch(`/api/v1/complaints/${complaintId}/field-inspection`)
+      .set('Authorization', `Bearer ${roadsToken}`)
+      .send({ latitude: 13.08, longitude: 80.27, accuracyMeters: 12 });
+    assert.equal(crossDeptRes.status, 403);
+
+    // Authorized officer records field inspection + GPS
+    const inspectRes = await request(app)
+      .patch(`/api/v1/complaints/${complaintId}/field-inspection`)
+      .set('Authorization', `Bearer ${waterToken}`)
+      .send({
+        latitude: 13.0827,
+        longitude: 80.2707,
+        accuracyMeters: 8,
+        address: 'Block B Avenue, Chennai',
+      });
+    assert.equal(inspectRes.status, 200);
+    assert.equal(inspectRes.body.data.inspectionLocation.accuracyMeters, 8);
+
+    // Spoofed PNG (wrong magic bytes) must be rejected
+    const spoofedUpload = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/evidence`)
+      .set('Authorization', `Bearer ${waterToken}`)
+      .field('evidenceType', 'BEFORE')
+      .attach('files', Buffer.from('not-actually-a-png'), {
+        filename: 'fake.png',
+        contentType: 'image/png',
+      });
+    assert.equal(spoofedUpload.status, 400);
+
+    // Valid BEFORE & AFTER PNG evidence uploads
+    const validPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
+    const beforeUpload = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/evidence`)
+      .set('Authorization', `Bearer ${waterToken}`)
+      .field('evidenceType', 'BEFORE')
+      .attach('files', validPng, { filename: 'before.png', contentType: 'image/png' });
+    assert.equal(beforeUpload.status, 201);
+    assert.equal(beforeUpload.body.data.uploaded[0].evidenceType, 'BEFORE');
+
+    const afterUpload = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/evidence`)
+      .set('Authorization', `Bearer ${waterToken}`)
+      .field('evidenceType', 'AFTER')
+      .attach('files', validPng, { filename: 'after.png', contentType: 'image/png' });
+    assert.equal(afterUpload.status, 201);
+    assert.equal(afterUpload.body.data.uploaded[0].evidenceType, 'AFTER');
+
+    // AI visual analysis & comparison degrade gracefully when AI service is unreachable
+    const visualRes = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/ai-visual-analysis`)
+      .set('Authorization', `Bearer ${waterToken}`)
+      .send({});
+    assert.equal(visualRes.status, 200);
+    assert.equal(visualRes.body.data.requires_human_review, true);
+
+    const compareRes = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/ai-comparison`)
+      .set('Authorization', `Bearer ${waterToken}`)
+      .send({});
+    assert.equal(compareRes.status, 200);
+    assert.equal(compareRes.body.data.requires_admin_verification, true);
+
+    // Work progress update
+    const workRes = await request(app)
+      .patch(`/api/v1/complaints/${complaintId}/work-progress`)
+      .set('Authorization', `Bearer ${waterToken}`)
+      .send({
+        status: 'In Progress',
+        workDescription: 'Isolated main line and replaced damaged flange gasket.',
+        materialsUsed: '100mm rubber gasket, bolts',
+      });
+    assert.equal(workRes.status, 200);
+
+    // Submit resolution report -> Pending Admin Verification
+    const submitReportRes = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/resolution-report`)
+      .set('Authorization', `Bearer ${waterToken}`)
+      .send({
+        workDescription: 'Replaced damaged flange gasket and restored normal pressure.',
+        materialsUsed: '100mm rubber gasket, 4 bolts',
+        remainingIssues: 'None observed on surface.',
+        officerRemarks: 'Tested valve for 15 minutes with zero leakage.',
+      });
+    assert.equal(submitReportRes.status, 201);
+    assert.equal(submitReportRes.body.data.verificationStatus, 'PENDING_ADMIN_VERIFICATION');
+
+    // Officer cannot verify their own resolution report
+    const officerVerifyAttempt = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/admin-verification`)
+      .set('Authorization', `Bearer ${waterToken}`)
+      .send({ action: 'VERIFY_COMPLETION', reason: 'Self approval' });
+    assert.equal(officerVerifyAttempt.status, 403);
+
+    // Citizen sees sanitized resolution report (no internal officerRemarks)
+    const citizenReport = await request(app)
+      .get(`/api/v1/complaints/${complaintId}/resolution-report`)
+      .set('Authorization', `Bearer ${citizenToken}`);
+    assert.equal(citizenReport.status, 200);
+    assert.equal(citizenReport.body.data.officerRemarks, undefined);
+    assert.equal(citizenReport.body.data.beforeEvidence.length, 1);
+
+    // Admin sees pending verification queue and verifies completion
+    const queueRes = await request(app)
+      .get('/api/v1/complaints/pending-verification')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(queueRes.status, 200);
+    assert.ok(queueRes.body.data.some((item: { complaintId: string }) => item.complaintId === complaintId));
+
+    const verifyRes = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/admin-verification`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        action: 'VERIFY_COMPLETION',
+        reason: 'Before and after photos confirm valve repair.',
+      });
+    assert.equal(verifyRes.status, 200);
+    assert.equal(verifyRes.body.data.verificationStatus, 'VERIFIED_COMPLETED');
+
+    // Scenario 5: Citizen reports whether problem is solved -> notifies admin, preserves history
+    const feedbackRes = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/citizen-feedback`)
+      .set('Authorization', `Bearer ${citizenToken}`)
+      .send({ solved: false, comment: 'Minor seepage still visible in evening.' });
+    assert.equal(feedbackRes.status, 201);
+    assert.equal(feedbackRes.body.data.solved, false);
+
+    // Non-citizen (officer) cannot submit citizen feedback
+    const officerFeedbackAttempt = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/citizen-feedback`)
+      .set('Authorization', `Bearer ${waterToken}`)
+      .send({ solved: true });
+    assert.equal(officerFeedbackAttempt.status, 403);
+
+    // Scenario 2 & 3: Admin resolution-reports dashboard + reject / request additional evidence
+    const reqMoreRes = await request(app)
+      .post(`/api/v1/complaints/${complaintId}/admin-verification`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        action: 'REQUEST_ADDITIONAL_EVIDENCE',
+        reason: 'Please upload evening valve inspection photo.',
+      });
+    assert.equal(reqMoreRes.status, 200);
+    assert.equal(reqMoreRes.body.data.verificationStatus, 'ADDITIONAL_EVIDENCE_REQUESTED');
+
+    const dashboardRes = await request(app)
+      .get('/api/v1/complaints/resolution-reports')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(dashboardRes.status, 200);
+    assert.equal(dashboardRes.body.data.counts.additionalEvidenceRequested, 1);
+    assert.ok(dashboardRes.body.data.reports.length >= 1);
+  });
 });

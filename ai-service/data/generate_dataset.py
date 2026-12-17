@@ -1,4 +1,9 @@
-"""Reproducible synthetic dataset generator for JANASETU AI (200 varied citizen grievances)."""
+"""Reproducible synthetic dataset generator for JANASETU AI (1,200 multilingual grievances).
+
+Supports English (en), Tamil script (ta), Tamil-English code-mixed (ta-en),
+Hindi (hi), and Telugu (te) across 6 departments (200 records each = 1,200 total).
+All records are strictly synthetic and contain no real personal information.
+"""
 
 from __future__ import annotations
 
@@ -7,375 +12,502 @@ import json
 from collections import Counter
 from pathlib import Path
 import random
+import unicodedata
 
 SEED = 2026
 DATA_DIR = Path(__file__).resolve().parent
 CSV_PATH = DATA_DIR / "complaints.csv"
 META_PATH = DATA_DIR / "dataset_metadata.json"
 
-CATEGORY_TARGETS = {
-    "Water": 40,
-    "Roads": 35,
-    "Electricity": 35,
-    "Sanitation": 35,
-    "Health": 30,
-    "Police": 25,
-}
+DEPARTMENTS = ("Water", "Roads", "Electricity", "Sanitation", "Health", "Police")
+PER_DEPT_TARGET = 200
+LANGUAGES = ("en", "ta", "ta-en", "hi", "te")
 
-# Intentional duplicate/near-duplicate pairs (realistic paraphrased variations)
-DUPLICATE_PAIRS: list[tuple[str, tuple[str, str, str, str, str], tuple[str, str, str, str, str]]] = [
-    (
-        "Water",
-        (
-            "Main drinking water supply pipe burst near Central Bus Stand, flooding the junction and leaving homes dry.",
-            "CRITICAL",
-            "en",
-            "Major pipeline rupture causing flooding and complete supply loss",
-            "Drinking water main burst near Central Bus Stand.",
-        ),
-        (
-            "Huge underground water line broke opposite Central Bus Stand; clean water is gushing onto the road and taps have no supply.",
-            "CRITICAL",
-            "en",
-            "Paraphrased report of Central Bus Stand water main rupture",
-            "Underground water line ruptured opposite Central Bus Stand.",
-        ),
-    ),
-    (
-        "Water",
-        (
-            "Tap water in Sector 4 apartments smells strongly of sewage and looks muddy brown since last night.",
-            "CRITICAL",
-            "en",
-            "Suspected sewage contamination in drinking water",
-            "Contaminated foul-smelling tap water in Sector 4.",
-        ),
-        (
-            "Sector 4-la tap water romba muddy brown-aa varuthu, drainage smell adikkuthu, drinking water unsafe-aa iruku.",
-            "CRITICAL",
-            "ta-en",
-            "Code-mixed report of sewage-contaminated tap water in Sector 4",
-            "Muddy sewage-smelling tap water reported in Sector 4.",
-        ),
-    ),
-    (
-        "Roads",
-        (
-            "Deep crater-like pothole at Market Junction caused two scooter skids this morning; urgent barricading needed.",
-            "CRITICAL",
-            "en",
-            "Active road hazard causing two-wheeler accidents",
-            "Deep pothole at Market Junction causing scooter accidents.",
-        ),
-        (
-            "Market Junction signal kitta periya road pothole iruku, morning two bikes slip aagi accident aachu, immediate repair venum.",
-            "CRITICAL",
-            "ta-en",
-            "Code-mixed report of accident-causing pothole at Market Junction",
-            "Large pothole near Market Junction causing bike accidents.",
-        ),
-    ),
-    (
-        "Electricity",
-        (
-            "Live high-tension overhead wire snapped near Government School gate and is sparking on wet pavement.",
-            "CRITICAL",
-            "en",
-            "Live downed power line posing electrocution danger",
-            "Snapped live overhead wire sparking near school gate.",
-        ),
-        (
-            "Government School gate pakkathula current wire cut aagi spark aaguthu, wet road-la danger iruku, power cut pannunga!",
-            "CRITICAL",
-            "ta-en",
-            "Code-mixed emergency report of sparking live wire near school",
-            "Sparking downed electric wire near Government School gate.",
-        ),
-    ),
-    (
-        "Sanitation",
-        (
-            "Open sewage manhole overflowing onto Ward 11 residential street creating severe biohazard and stench.",
-            "CRITICAL",
-            "en",
-            "Raw sewage overflow creating acute public health hazard",
-            "Overflowing sewage manhole contaminating street in Ward 11.",
-        ),
-        (
-            "Ward 11 street-la drainage manhole overflow aagi full sewage road-la oduthu, unbearable smell and mosquito problem.",
-            "CRITICAL",
-            "ta-en",
-            "Code-mixed report of overflowing sewage manhole in Ward 11",
-            "Sewage manhole overflowing onto street in Ward 11.",
-        ),
-    ),
-    (
-        "Health",
-        (
-            "Five confirmed dengue fever cases reported in Ward 8 this week; emergency fogging and larval inspection needed.",
-            "CRITICAL",
-            "en",
-            "Active vector-borne disease cluster requiring containment",
-            "Dengue cluster in Ward 8 requires urgent fogging.",
-        ),
-        (
-            "Ward 8-la 5 perukku dengue fever confirm aayiruku, mosquito fogging team immediate-aa anuppunga.",
-            "CRITICAL",
-            "ta-en",
-            "Code-mixed urgent report of dengue outbreak in Ward 8",
-            "Confirmed dengue cases in Ward 8 require immediate fogging.",
-        ),
-    ),
-    (
-        "Police",
-        (
-            "Repeated late-night chain snatching and bike theft incidents near Railway Footbridge; urgent night patrol needed.",
-            "HIGH",
-            "en",
-            "Recurring street crime threatening commuter safety",
-            "Chain snatching and theft near Railway Footbridge need night patrol.",
-        ),
-        (
-            "Railway Footbridge kitta night time-la chain snatching and robbery romba athigam aaguthu, police patrol podunga.",
-            "HIGH",
-            "ta-en",
-            "Code-mixed report of late-night chain snatching near Railway Footbridge",
-            "Late-night chain snatching near Railway Footbridge requires patrol.",
-        ),
-    ),
+LOCALITIES = [
+    "Ward 1", "Ward 2", "Ward 4", "Ward 7", "Ward 9", "Ward 11", "Ward 14", "Ward 18",
+    "Anna Nagar", "Gandhi Market", "Central Bus Stand", "Railway Colony", "Temple Street",
+    "Lake View Road", "Velachery", "Tambaram", "T Nagar", "Adyar", "Guindy", "Chromepet",
 ]
 
-# Diverse scenario building blocks per category (no cross-category leakage)
-SCENARIOS: dict[str, list[tuple[str, str, str, str, str]]] = {
+TIME_PHRASES = {
+    "en": ["since yesterday", "for 3 days", "since last night", "for over a week", "since this morning"],
+    "ta": ["நேற்றிலிருந்து", "மூன்று நாட்களாக", "இன்று காலை முதல்", "ஒரு வாரமாக", "கடந்த இரவு முதல்"],
+    "ta-en": ["innaiku morning-la irundhu", "3 days-aa", "yesterday night-la irundhu", "one week-aa", "romba neramaa"],
+    "hi": ["कल से", "तीन दिनों से", "आज सुबह से", "पिछले एक हफ्ते से", "कल रात से"],
+    "te": ["నిన్నటి నుండి", "మూడు రోజులుగా", "ఈరోజు ఉదయం నుండి", "ఒక వారంగా", "గత రాత్రి నుండి"],
+}
+
+# Department-specific realistic scenarios across all 4 urgency tiers and 5 languages.
+# Each entry: (urgency, urgency_reason, {lang: (text, summary_en)})
+SCENARIOS: dict[str, list[tuple[str, str, dict[str, tuple[str, str]]]]] = {
     "Water": [
-        ("Overhead storage tank valve is jammed in {loc}, preventing morning water release.", "HIGH", "en", "Supply valve failure blocking morning distribution", "Jammed overhead tank valve blocking water release in {loc}."),
-        ("Saline borewell water is mixing with municipal supply lines along {loc} east lane.", "HIGH", "en", "Brackish water intrusion degrading potable supply", "Saline water mixing with municipal supply in {loc}."),
-        ("Public handpump near {loc} community ground has a broken handle and needs replacement.", "MEDIUM", "en", "Non-functional community handpump", "Broken public handpump handle in {loc}."),
-        ("Water pressure drops sharply after 7 AM in {loc} multi-storey tenements.", "MEDIUM", "en", "Low morning pressure on upper floors", "Low water pressure after 7 AM in {loc}."),
-        ("Street water meter chamber lid is cracked in {loc} and needs routine replacement.", "LOW", "en", "Minor meter cover maintenance", "Cracked water meter lid in {loc} needs replacement."),
-        ("Tanker truck skipped {loc} cul-de-sac for two consecutive scheduled days.", "HIGH", "en", "Missed water tanker deliveries", "Water tanker missed {loc} for two days."),
-        ("Chlorination smell is unusually strong in {loc} tap water since this morning.", "MEDIUM", "en", "Excessive chlorine dosing check requested", "Strong chlorine odor in {loc} tap water."),
-        ("Pipeline joint weeping near {loc} corner shop wastes treated water daily.", "MEDIUM", "en", "Persistent joint leak", "Leaking water pipe joint near {loc}."),
-        ("{loc}-la drinking water supply three days-aa varala, tanker van-um varala.", "HIGH", "ta-en", "Multi-day water cutoff in {loc}", "No drinking water or tanker supply for 3 days in {loc}."),
-        ("{loc} street-la water pipe udanchi road full-aa thanni poguthu.", "CRITICAL", "ta-en", "Broken water pipe flooding street", "Broken water pipe flooding street in {loc}."),
-        ("{loc} area-la borewell motor switch trip aagite iruku, water supply irregular-aa iruku.", "MEDIUM", "ta-en", "Intermittent borewell pump failure", "Irregular water supply due to pump tripping in {loc}."),
-        ("{loc}-la water bill meter reading check panna vendiyathu iruku.", "LOW", "ta-en", "Routine meter inspection request", "Water meter reading check requested in {loc}."),
-        ("{loc} பகுதியில் மூன்று நாட்களாக குடிநீர் விநியோகம் நிறுத்தப்பட்டுள்ளது.", "HIGH", "ta", "Three-day drinking water outage", "Drinking water supply halted for 3 days in {loc}."),
-        ("{loc} தெருவில் குடிநீர் குழாய் உடைந்து தண்ணீர் வீணாகிறது.", "HIGH", "ta", "Broken pipe wasting drinking water", "Broken drinking water pipe in {loc}."),
-        ("{loc} குடிநீர் தொட்டியை சுத்தம் செய்து குளோரின் அளவை சரிபார்க்கவும்.", "MEDIUM", "ta", "Tank cleaning and chlorination check", "Request to clean water tank in {loc}."),
-        ("Illegal booster pumps connected directly to main line in {loc} starve tail-end homes.", "HIGH", "en", "Unauthorized suction pumps depriving neighbors", "Illegal booster pumps starving tail-end homes in {loc}."),
-        ("Rusty sediment particles appear in {loc} tap water after line flushing.", "MEDIUM", "en", "Sediment residue in distribution line", "Rusty sediment in {loc} tap water."),
-        ("Water hydrant cap is missing at {loc} junction, causing continuous trickle.", "LOW", "en", "Minor hydrant cap replacement", "Missing hydrant cap at {loc} junction."),
+        (
+            "CRITICAL",
+            "Main pipeline rupture causing flooding and supply loss",
+            {
+                "en": ("Main drinking water supply pipe burst near {loc}, flooding the junction and leaving homes dry {time}.", "Main drinking water pipe burst near {loc} causing flooding."),
+                "ta": ("{loc} அருகே குடிநீர் பிரதான குழாய் உடைந்து சாலையில் தண்ணீர் பெருக்கெடுத்து ஓடுகிறது; வீடுகளுக்கு குடிநீர் வரவில்லை {time}.", "Drinking water main pipe burst near {loc}."),
+                "ta-en": ("{loc} pakkathula main drinking water pipe burst aagi road full-aa thanni oduthu, veetuku water supply illa {time}.", "Drinking water pipe burst near {loc}."),
+                "hi": ("{loc} के पास मुख्य पीने के पानी की पाइपलाइन फट गई है, सड़क पर पानी भर गया है और घरों में पानी नहीं आ रहा {time}।", "Main drinking water pipeline burst near {loc}."),
+                "te": ("{loc} వద్ద ప్రధాన తాగునీటి పైపు పగిలిపోయి రోడ్డుపై నీరు ప్రవహిస్తోంది, ఇళ్లకు నీటి సరఫరా నిలిచిపోయింది {time}.", "Main drinking water pipeline burst near {loc}."),
+            },
+        ),
+        (
+            "CRITICAL",
+            "Suspected sewage contamination in drinking water",
+            {
+                "en": ("Tap water in {loc} smells strongly of sewage and looks muddy brown; unsafe for drinking {time}.", "Sewage-contaminated muddy tap water reported in {loc}."),
+                "ta": ("{loc} பகுதியில் குழாயில் வரும் குடிநீர் சாக்கடை நாற்றத்துடன் கலங்கலாக உள்ளது; குடிக்க பாதுகாப்பற்றதாக உள்ளது {time}.", "Contaminated foul-smelling tap water in {loc}."),
+                "ta-en": ("{loc}-la tap water romba muddy brown-aa varuthu, drainage smell adikkuthu, drinking water unsafe-aa iruku {time}.", "Muddy sewage-smelling tap water in {loc}."),
+                "hi": ("{loc} में नल से आ रहा पानी गंदा और बदबूदार है, इसमें सीवर का पानी मिल गया है {time}।", "Sewage-contaminated tap water in {loc}."),
+                "te": ("{loc} లో కుళాయిల నుండి వస్తున్న తాగునీరు మురికిగా మరియు దుర్వాసనతో వస్తోంది {time}.", "Contaminated foul-smelling tap water in {loc}."),
+            },
+        ),
+        (
+            "HIGH",
+            "Prolonged water supply outage affecting households",
+            {
+                "en": ("No municipal water supply has reached {loc} households {time}; residents urgently need tanker support.", "Municipal water supply outage in {loc}."),
+                "ta": ("{loc} வீடுகளுக்கு மாநகராட்சி குடிநீர் விநியோகம் முற்றிலும் நிறுத்தப்பட்டுள்ளது {time}; உடனே டேங்கர் தண்ணீர் வேண்டும்.", "Municipal water supply cut off in {loc}."),
+                "ta-en": ("{loc}-la metro water supply suththamaa varala {time}, tanker lorry immediate-aa anuppunga.", "Water supply disruption in {loc}."),
+                "hi": ("{loc} के घरों में नगर निगम का पानी बिल्कुल नहीं आ रहा है {time}, तुरंत टैंकर की व्यवस्था करें।", "No municipal water supply in {loc}."),
+                "te": ("{loc} లోని ఇళ్లకు మున్సిపల్ నీటి సరఫరా పూర్తిగా ఆగిపోయింది {time}, వెంటనే ట్యాంకర్ పంపండి.", "Municipal water outage in {loc}."),
+            },
+        ),
+        (
+            "MEDIUM",
+            "Low water pressure and leaking street valve",
+            {
+                "en": ("Water pressure in {loc} has dropped severely due to a leaking street valve {time}.", "Low water pressure and valve leak in {loc}."),
+                "ta": ("{loc} தெரு வால்வில் தண்ணீர் கசிவு காரணமாக வீடுகளுக்கு குறைந்த அழுத்தத்தில் மட்டுமே குடிநீர் வருகிறது {time}.", "Street water valve leak reducing pressure in {loc}."),
+                "ta-en": ("{loc} street valve-la thanni leak aaguthu, pressure romba low-aa iruku {time}.", "Leaking water valve causing low pressure in {loc}."),
+                "hi": ("{loc} में सड़क के पानी के वाल्व से रिसाव के कारण पानी का दबाव बहुत कम है {time}।", "Water valve leak causing low pressure in {loc}."),
+                "te": ("{loc} వీధి వాల్వ్ లీక్ కావడం వల్ల నీటి ప్రెషర్ చాలా తక్కువగా వస్తోంది {time}.", "Leaking street valve reducing water pressure in {loc}."),
+            },
+        ),
+        (
+            "LOW",
+            "Routine water meter inspection request",
+            {
+                "en": ("Requesting routine inspection and calibration of the domestic water meter at {loc} {time}.", "Routine water meter inspection requested at {loc}."),
+                "ta": ("{loc} வீட்டு குடிநீர் மீட்டர் சரியாக ஓடுகிறதா என ஆய்வு செய்ய கோரிக்கை {time}.", "Water meter inspection requested at {loc}."),
+                "ta-en": ("{loc} house water meter check panni calibrate panna request poduren {time}.", "Water meter calibration request at {loc}."),
+                "hi": ("{loc} में घरेलू पानी के मीटर की नियमित जांच और रीडिंग सुधार का अनुरोध है {time}।", "Routine water meter check requested at {loc}."),
+                "te": ("{loc} వద్ద ఇంటి నీటి మీటర్ తనిఖీ చేయాలని అభ్యర్థన {time}.", "Routine water meter check requested at {loc}."),
+            },
+        ),
     ],
     "Roads": [
-        ("Bridge expansion joint on {loc} river crossing has widened with exposed iron rods.", "HIGH", "en", "Structural bridge joint hazard", "Damaged bridge expansion joint in {loc}."),
-        ("Heavy rain washed away asphalt along {loc} bus route, leaving sharp gravel trenches.", "HIGH", "en", "Washed-out road surface on bus route", "Washed-out asphalt on {loc} bus route."),
-        ("Footpath paving slabs are loose and uneven outside {loc} post office.", "MEDIUM", "en", "Pedestrian tripping hazard on footpath", "Uneven footpath slabs in {loc}."),
-        ("School zone speed breaker paint has faded completely in {loc}; repainting requested.", "LOW", "en", "Routine road marking maintenance", "Faded speed breaker paint in {loc}."),
-        ("Collapsed culvert edge on {loc} approach road narrows traffic to a single lane.", "CRITICAL", "en", "Collapsed culvert narrowing roadway", "Collapsed culvert edge on {loc} road."),
-        ("Unmarked excavation trench left open overnight on {loc} main street.", "CRITICAL", "en", "Unbarricaded road trench hazard", "Open unbarricaded road trench in {loc}."),
-        ("Roadside retaining wall stones have shifted near {loc} slope.", "HIGH", "en", "Retaining wall instability", "Shifting retaining wall stones in {loc}."),
-        ("Reflective cat-eyes are missing along {loc} curve, reducing night visibility.", "LOW", "en", "Routine road safety reflector maintenance", "Missing road reflectors on {loc} curve."),
-        ("{loc} road-la storm water drain slab udanji iruku, night-la walk panna bayama iruku.", "HIGH", "ta-en", "Broken drain slab pedestrian hazard", "Broken storm drain slab in {loc}."),
-        ("{loc} main road full-aa potholes, two-wheeler ride panna mudiyala.", "HIGH", "ta-en", "Severe potholes on main road", "Severe potholes along {loc} main road."),
-        ("{loc} bus stop kitta road tar peel aagi dust romba parakuthu.", "MEDIUM", "ta-en", "Peeling asphalt causing dust", "Peeling road surface near {loc} bus stop."),
-        ("{loc} speed breaker height romba athigama iruku, car bottom touch aaguthu.", "LOW", "ta-en", "Oversized speed bump adjustment request", "Speed breaker height adjustment requested in {loc}."),
-        ("{loc} சாலையில் மழைநீர் தேங்கி பெரிய பள்ளங்கள் ஏற்பட்டுள்ளன.", "HIGH", "ta", "Waterlogged road potholes", "Waterlogged potholes on {loc} road."),
-        ("{loc} பாலத்தின் பக்கவாட்டு தடுப்பு சுவர் சேதமடைந்துள்ளது.", "CRITICAL", "ta", "Damaged bridge guardrail", "Damaged bridge guardrail in {loc}."),
-        ("{loc} நடைபாதை கற்கள் பெயர்ந்து நடக்க சிரமமாக உள்ளது.", "MEDIUM", "ta", "Dislodged footpath stones", "Uneven footpath stones in {loc}."),
-        ("Gravel shoulder erosion along {loc} bypass forces cyclists into fast traffic.", "HIGH", "en", "Eroded road shoulder endangering cyclists", "Eroded road shoulder on {loc} bypass."),
+        (
+            "CRITICAL",
+            "Deep pothole causing active two-wheeler accidents",
+            {
+                "en": ("Deep crater-like pothole at {loc} caused two scooter accidents {time}; urgent barricading and patching required.", "Deep pothole at {loc} causing vehicle accidents."),
+                "ta": ("{loc} சாலையில் உள்ள பெரிய பள்ளத்தால் இருசக்கர வாகன விபத்துகள் நடக்கின்றன {time}; உடனே சரிசெய்ய வேண்டும்.", "Large pothole at {loc} causing accidents."),
+                "ta-en": ("{loc} signal kitta periya road pothole iruku, bikes slip aagi accident aachu {time}, immediate repair venum.", "Dangerous pothole at {loc} causing bike skids."),
+                "hi": ("{loc} की सड़क पर बहुत बड़ा गड्ढा है जिससे दोपहिया वाहन दुर्घटनाएं हो रही हैं {time}, तुरंत मरम्मत करें।", "Deep pothole at {loc} causing accidents."),
+                "te": ("{loc} రహదారిపై పెద్ద గుంత ఏర్పడి ద్విచక్ర వాహనాలు ప్రమాదాలకు గురవుతున్నాయి {time}.", "Deep pothole at {loc} causing road accidents."),
+            },
+        ),
+        (
+            "CRITICAL",
+            "Collapsed road shoulder / sinkhole risk",
+            {
+                "en": ("Part of the asphalt road near {loc} has caved in leaving an open sinkhole across the lane {time}.", "Road cave-in / sinkhole hazard near {loc}."),
+                "ta": ("{loc} அருகே தார் சாலை உள்வாங்கி பெரிய பள்ளம் ஏற்பட்டுள்ளது {time}; போக்குவரத்து ஆபத்தாக உள்ளது.", "Road cave-in near {loc} creating traffic hazard."),
+                "ta-en": ("{loc} road oram sinkhole maari road cave-in aagiduchu {time}, vehicles poga mudiyala.", "Road cave-in reported near {loc}."),
+                "hi": ("{loc} के पास सड़क धंस गई है और बड़ा गड्ढा बन गया है {time}, यातायात के लिए बहुत खतरनाक है।", "Road cave-in near {loc}."),
+                "te": ("{loc} వద్ద రోడ్డు కుంగిపోయి పెద్ద గుంత ఏర్పడింది {time}, వాహనాలకు ప్రమాదకరంగా ఉంది.", "Road collapse near {loc}."),
+            },
+        ),
+        (
+            "HIGH",
+            "Stormwater drain grate missing on busy road",
+            {
+                "en": ("Heavy stormwater drain cover is missing on {loc} main road {time}, endangering pedestrians and vehicles.", "Missing stormwater drain cover on {loc} road."),
+                "ta": ("{loc} பிரதான சாலையில் மழைநீர் வடிகால் மூடி காணவில்லை {time}; பாதசாரிகளுக்கு ஆபத்து.", "Missing stormwater drain cover in {loc}."),
+                "ta-en": ("{loc} main road-la stormwater drain slab open-aa iruku {time}, night-la danger-aa irukum.", "Open stormwater drain cover on {loc} road."),
+                "hi": ("{loc} मुख्य सड़क पर बरसाती नाले का ढक्कन गायब है {time}, पैदल चलने वालों को खतरा है।", "Missing road drain cover at {loc}."),
+                "te": ("{loc} ప్రధాన రహదారిపై వర్షపు నీటి కాలువ మూత లేదు {time}, ప్రమాదకరంగా ఉంది.", "Missing stormwater drain grate on {loc}."),
+            },
+        ),
+        (
+            "MEDIUM",
+            "Waterlogging and damaged asphalt",
+            {
+                "en": ("Uneven asphalt and stagnant rainwater on {loc} street slows down traffic {time}.", "Damaged asphalt and waterlogging on {loc}."),
+                "ta": ("{loc} தெருவில் சாலை குண்டும் குழியுமாக இருப்பதால் மழைநீர் தேங்கி போக்குவரத்து பாதிக்கப்படுகிறது {time}.", "Damaged road with waterlogging in {loc}."),
+                "ta-en": ("{loc} road full-aa uneven-aa iruku, rain water stagnate aagi traffic slow aaguthu {time}.", "Uneven road and waterlogging at {loc}."),
+                "hi": ("{loc} की सड़क टूट गई है और पानी जमा होने से ट्रैफिक धीमा हो गया है {time}।", "Broken road and waterlogging at {loc}."),
+                "te": ("{loc} రోడ్డు దెబ్బతిని నీరు నిలిచిపోవడం వల్ల ట్రాఫిక్ నెమ్మదిగా నడుస్తోంది {time}.", "Damaged road and waterlogging at {loc}."),
+            },
+        ),
+        (
+            "LOW",
+            "Faded zebra crossing repainting request",
+            {
+                "en": ("Requesting repainting of faded zebra crossing and speed-breaker markings near {loc} {time}.", "Zebra crossing repainting requested near {loc}."),
+                "ta": ("{loc} அருகே அழிந்து போன பாதசாரி கோடுகள் மற்றும் வேகத்தடை வண்ணம் பூச வேண்டும் {time}.", "Repainting of road markings requested near {loc}."),
+                "ta-en": ("{loc} kitta zebra crossing paint fade aagiduchu, pudhusa paint pannunga {time}.", "Faded zebra crossing repainting at {loc}."),
+                "hi": ("{loc} के पास धुंधले पड़े ज़ेबरा क्रॉसिंग और स्पीड ब्रेकर की पेंटिंग करने का अनुरोध है {time}।", "Road marking repaint request near {loc}."),
+                "te": ("{loc} వద్ద చెరిగిపోయిన జీబ్రా క్రాసింగ్ రంగులు వేయాలని అభ్యర్థన {time}.", "Zebra crossing repainting requested at {loc}."),
+            },
+        ),
     ],
     "Electricity": [
-        ("Distribution transformer in {loc} caught fire and tripped; entire feeder is blacked out.", "CRITICAL", "en", "Transformer fire and neighborhood blackout", "Transformer fire caused blackout in {loc}."),
-        ("Severe voltage surges in {loc} damaged home appliances during evening peak hours.", "HIGH", "en", "Damaging voltage fluctuations", "High voltage surges damaging appliances in {loc}."),
-        ("Four LED streetlights on {loc} avenue have stayed dark for over ten days.", "MEDIUM", "en", "Prolonged streetlight outage", "Four streetlights out in {loc}."),
-        ("Leaning concrete electric pole near {loc} corner tilts dangerously after gusts.", "CRITICAL", "en", "Tilting utility pole risk", "Leaning electric pole near {loc} corner."),
-        ("Low-hanging service cable crosses {loc} lane at truck height.", "HIGH", "en", "Low-clearance overhead power cable", "Low-hanging electric cable in {loc}."),
-        ("Feeder trips repeatedly every afternoon for 20 minutes in {loc}.", "MEDIUM", "en", "Recurring afternoon power tripping", "Frequent afternoon power tripping in {loc}."),
-        ("Streetlight timer switch in {loc} stays on during daytime hours.", "LOW", "en", "Daytime streetlight timer fault", "Streetlight timer stays on in {loc}."),
-        ("Exposed junction box cover on pole 18 in {loc} needs weatherproof sealing.", "MEDIUM", "en", "Open pole junction box", "Exposed junction box on pole 18 in {loc}."),
-        ("{loc}-la yesterday night-la irunthu current illa, inverter-um down aayiduchu.", "HIGH", "ta-en", "Overnight power outage in {loc}", "Power outage since last night in {loc}."),
-        ("{loc} street-la electric pole spark aaguthu, transformer sound romba varuthu.", "CRITICAL", "ta-en", "Sparking pole and noisy transformer", "Sparking electric pole in {loc}."),
-        ("{loc} park kitta streetlight three days-aa eriyala, full dark-aa iruku.", "MEDIUM", "ta-en", "Dark street due to dead streetlights", "Streetlights out near {loc} park."),
-        ("{loc} meter box door lock broken-aa iruku, routine-aa fix pannunga.", "LOW", "ta-en", "Minor meter box latch repair", "Broken meter box latch in {loc}."),
-        ("{loc} பகுதியில் நேற்று இரவு முதல் தொடர்ந்து மின்சாரம் துண்டிக்கப்பட்டுள்ளது.", "HIGH", "ta", "Prolonged power outage", "Continuous power outage in {loc}."),
-        ("{loc} தெருவிளக்குகள் எரியாததால் இரவில் இருட்டாக உள்ளது.", "MEDIUM", "ta", "Non-working streetlights", "Streetlights not working in {loc}."),
-        ("{loc} மின்மாற்றி அருகே தீப்பொறி வருகிறது, உடனே சரி செய்யவும்.", "CRITICAL", "ta", "Transformer sparking hazard", "Sparking near transformer in {loc}."),
-        ("Phase imbalance on {loc} residential line causes flickering lights.", "MEDIUM", "en", "Phase voltage imbalance", "Phase imbalance causing flickering in {loc}."),
+        (
+            "CRITICAL",
+            "Snapped live overhead wire sparking",
+            {
+                "en": ("Live high-tension overhead wire snapped near {loc} and is sparking on wet pavement {time}; urgent power cut needed.", "Snapped live electric wire sparking near {loc}."),
+                "ta": ("{loc} அருகே மின் கம்பி அறுந்து ஈரமான சாலையில் தீப்பொறி வருகிறது {time}; உடனே மின்சாரத்தை துண்டிக்கவும்.", "Live electric wire snapped and sparking near {loc}."),
+                "ta-en": ("{loc} pakkathula current wire cut aagi spark aaguthu {time}, wet road-la danger iruku, power cut pannunga!", "Sparking live overhead wire near {loc}."),
+                "hi": ("{loc} के पास बिजली का तार टूटकर गीली सड़क पर गिर गया है और चिंगारी निकल रही है {time}, तुरंत बिजली बंद करें।", "Live electric wire snapped and sparking near {loc}."),
+                "te": ("{loc} వద్ద విద్యుత్ తీగ తెగి తడి రోడ్డుపై నిప్పురవ్వలు వస్తున్నాయి {time}, వెంటనే కరెంట్ ఆపండి.", "Snapped live power wire sparking near {loc}."),
+            },
+        ),
+        (
+            "CRITICAL",
+            "Transformer fire / short circuit hazard",
+            {
+                "en": ("Distribution transformer at {loc} emitted loud sparks and heavy smoke {time}; risk of electrical fire.", "Sparking distribution transformer at {loc}."),
+                "ta": ("{loc} மின்மாற்றியில் அதிக தீப்பொறியும் புகையும் வருகிறது {time}; தீ விபத்து அபாயம் உள்ளது.", "Transformer sparking and smoking at {loc}."),
+                "ta-en": ("{loc} transformer-la periya sound-oda spark and smoke varuthu {time}, fire hazard iruku.", "Transformer short-circuit hazard at {loc}."),
+                "hi": ("{loc} के ट्रांसफार्मर से तेज चिंगारी और धुआं निकल रहा है {time}, आग लगने का खतरा है।", "Transformer sparking and smoking at {loc}."),
+                "te": ("{loc} వద్ద ట్రాన్స్‌ఫార్మర్ నుండి మంటలు మరియు పొగ వస్తున్నాయి {time}, అగ్నిప్రమాద భయం ఉంది.", "Transformer fire hazard at {loc}."),
+            },
+        ),
+        (
+            "HIGH",
+            "Prolonged feeder power outage",
+            {
+                "en": ("Complete electricity blackout across {loc} {time} affecting medical equipment and drinking water pumps.", "Prolonged power blackout in {loc}."),
+                "ta": ("{loc} பகுதியில் முழுவதுமாக மின்சாரம் துண்டிக்கப்பட்டுள்ளது {time}; குடிநீர் மோட்டார் கூட ஓடவில்லை.", "Complete power outage in {loc}."),
+                "ta-en": ("{loc} area full-aa current illa {time}, voltage fluctuation illama full blackout-aa iruku.", "Area-wide power outage in {loc}."),
+                "hi": ("{loc} क्षेत्र में पूरी तरह बिजली गुल है {time}, जिससे आवश्यक सेवाएं प्रभावित हो रही हैं।", "Area-wide electricity outage in {loc}."),
+                "te": ("{loc} ప్రాంతంలో పూర్తిగా కరెంట్ లేదు {time}, ప్రజలు ఇబ్బంది పడుతున్నారు.", "Complete power blackout in {loc}."),
+            },
+        ),
+        (
+            "MEDIUM",
+            "Streetlights not working along residential lane",
+            {
+                "en": ("Six LED streetlights along {loc} lane have been dark {time}, making evening commutes unsafe.", "Non-functional streetlights along {loc}."),
+                "ta": ("{loc} தெருவில் உள்ள தெருவிளக்குகள் எரியவில்லை {time}; இரவில் நடமாட சிரமமாக உள்ளது.", "Streetlights not working in {loc}."),
+                "ta-en": ("{loc} street lights ellam off-aa iruku {time}, night time romba dark-aa iruku.", "Dark streetlights in {loc}."),
+                "hi": ("{loc} की गली में स्ट्रीट लाइटें खराब पड़ी हैं {time}, रात में अंधेरा रहता है।", "Faulty streetlights in {loc}."),
+                "te": ("{loc} వీధిలో వీధి దీపాలు వెలగడం లేదు {time}, రాత్రిపూట చీకటిగా ఉంది.", "Broken streetlights in {loc}."),
+            },
+        ),
+        (
+            "LOW",
+            "Electricity billing / meter display query",
+            {
+                "en": ("Digital electricity meter display at {loc} is unreadable and needs scheduled replacement {time}.", "Electricity meter display replacement requested at {loc}."),
+                "ta": ("{loc} மின்சார மீட்டர் திரை தெளிவாக தெரியவில்லை; மாற்றம் செய்ய கோரிக்கை {time}.", "Unreadable electric meter replacement requested at {loc}."),
+                "ta-en": ("{loc} EB meter display correct-aa theriyala {time}, technician anuppi check pannunga.", "EB meter display check at {loc}."),
+                "hi": ("{loc} में बिजली मीटर की स्क्रीन साफ नहीं दिख रही है, जांच का अनुरोध है {time}।", "Electricity meter display check requested at {loc}."),
+                "te": ("{loc} వద్ద కరెంట్ మీటర్ డిస్‌ప్లే కనిపించడం లేదు, తనిఖీ చేయండి {time}.", "Electric meter display inspection at {loc}."),
+            },
+        ),
     ],
     "Sanitation": [
-        ("Municipal garbage bins near {loc} market have not been cleared for six days.", "HIGH", "en", "Six-day uncollected waste pileup", "Uncollected garbage piling up in {loc}."),
-        ("Stormwater drain in {loc} is choked with plastic waste and needs desilting.", "MEDIUM", "en", "Blocked stormwater drain", "Clogged stormwater drain in {loc}."),
-        ("Public convenience near {loc} bus stop lacks daily cleaning and water flushing.", "MEDIUM", "en", "Public restroom hygiene issue", "Public toilet in {loc} needs cleaning."),
-        ("Dead stray animal needs urgent sanitation removal from {loc} service alley.", "HIGH", "en", "Biohazard carcass removal", "Dead animal removal needed in {loc}."),
-        ("Illegal dumping of construction rubble blocks the drainage channel in {loc}.", "HIGH", "en", "Rubble dumping blocking drain", "Construction debris blocking drain in {loc}."),
-        ("Compost bin lid at {loc} park is broken and needs replacement.", "LOW", "en", "Minor park bin maintenance", "Broken compost bin lid at {loc} park."),
-        ("Open burning of dry leaves and plastic waste in {loc} causes thick smoke.", "HIGH", "en", "Toxic open waste burning", "Open garbage burning in {loc}."),
-        ("Sweeping crew has not visited {loc} inner lanes for over a week.", "MEDIUM", "en", "Missed street sweeping schedule", "Missed street sweeping in {loc}."),
-        ("{loc} area-la garbage lorry four days-aa varala, kuppai romba sernthuduchu.", "HIGH", "ta-en", "Missed garbage collection truck", "Garbage truck missed {loc} for four days."),
-        ("{loc} drainage block aagi dirty water gate munnadi nikkuthu.", "CRITICAL", "ta-en", "Blocked sewage drain flooding entrance", "Blocked drain overflowing in {loc}."),
-        ("{loc} park bin-la extra garbage bag vaika request, weekend crowd athigam.", "LOW", "ta-en", "Routine extra waste bin request", "Extra waste bin requested at {loc} park."),
-        ("{loc} street-la sweeping daily nadakka maatenguthu, dust and litter athigam.", "MEDIUM", "ta-en", "Irregular street sweeping", "Irregular street sweeping in {loc}."),
-        ("{loc} பகுதியில் குப்பைகள் அகற்றப்படாமல் துர்நாற்றம் வீசுகிறது.", "HIGH", "ta", "Uncollected garbage causing odor", "Uncollected garbage causing foul smell in {loc}."),
-        ("{loc} கழிவுநீர் கால்வாய் அடைத்து சாக்கடை நீர் தெருவில் ஓடுகிறது.", "CRITICAL", "ta", "Clogged sewer overflowing onto street", "Clogged sewer overflowing in {loc}."),
-        ("{loc} பொது கழிப்பறையை தினமும் சுத்தம் செய்ய நடவடிக்கை எடுக்கவும்.", "MEDIUM", "ta", "Public toilet cleaning request", "Daily cleaning requested for {loc} public toilet."),
-        ("Overflowing commercial food waste skips behind {loc} plaza attract stray dogs.", "HIGH", "en", "Uncovered food waste attracting pests", "Overflowing food waste skips in {loc}."),
+        (
+            "CRITICAL",
+            "Raw sewage manhole overflowing onto street",
+            {
+                "en": ("Open sewage manhole is overflowing onto {loc} residential street {time}, creating a severe biohazard.", "Overflowing raw sewage manhole in {loc}."),
+                "ta": ("{loc} தெருவில் சாக்கடை ஆள்நுழைவு தொட்டி நிரம்பி கழிவுநீர் சாலையில் ஓடுகிறது {time}; கடும் துர்நாற்றம்.", "Sewage manhole overflowing onto street in {loc}."),
+                "ta-en": ("{loc} street-la drainage manhole overflow aagi full sewage road-la oduthu {time}, unbearable smell.", "Overflowing sewage manhole in {loc}."),
+                "hi": ("{loc} की गली में सीवर का मैनहोल ओवरफ्लो हो रहा है और गंदा पानी सड़क पर बह रहा है {time}।", "Overflowing sewage manhole in {loc}."),
+                "te": ("{loc} వీధిలో డ్రైనేజీ మ్యాన్‌హోల్ పొంగి మురుగునీరు రోడ్డుపై ప్రవహిస్తోంది {time}.", "Overflowing sewage manhole in {loc}."),
+            },
+        ),
+        (
+            "HIGH",
+            "Uncollected rotting garbage pile attracting pests",
+            {
+                "en": ("Municipal garbage bins at {loc} have not been cleared {time}; rotting waste is attracting stray dogs and flies.", "Uncollected rotting garbage pile at {loc}."),
+                "ta": ("{loc} குப்பை தொட்டிகள் அள்ளப்படாமல் குப்பைகள் மலைபோல் குவிந்து துர்நாற்றம் வீசுகிறது {time}.", "Uncollected garbage piling up at {loc}."),
+                "ta-en": ("{loc}-la dustbin garbage collect pannama {time} waste overflow aagi smell varuthu.", "Uncollected garbage overflow at {loc}."),
+                "hi": ("{loc} में कूड़ेदान से कचरा नहीं उठाया गया है {time}, जिससे सड़े कचरे की बदबू फैल रही है।", "Uncollected garbage bins at {loc}."),
+                "te": ("{loc} వద్ద చెత్త కుండీలు ఖాళీ చేయకపోవడం వల్ల చెత్త కుళ్లి దుర్వాసన వస్తోంది {time}.", "Uncollected rotting garbage at {loc}."),
+            },
+        ),
+        (
+            "HIGH",
+            "Blocked stormwater and sewage drain",
+            {
+                "en": ("Blocked roadside drain near {loc} is backing up dirty sludge onto shopfronts {time}.", "Blocked roadside drain backing up at {loc}."),
+                "ta": ("{loc} சாலையோர கழிவுநீர் கால்வாய் அடைபட்டு கழிவுநீர் கடைகள் முன் தேங்குகிறது {time}.", "Blocked drain backing up at {loc}."),
+                "ta-en": ("{loc} drainage canal block aagi dirty water shops munnadi stagnate aaguthu {time}.", "Blocked roadside drain at {loc}."),
+                "hi": ("{loc} में नाली जाम होने से गंदा कीचड़ दुकानों के सामने भर रहा है {time}।", "Blocked drain backing up at {loc}."),
+                "te": ("{loc} వద్ద కాలువ పూడిపోయి మురికినీరు దుకాణాల ముందు నిలుస్తోంది {time}.", "Blocked drain at {loc}."),
+            },
+        ),
+        (
+            "MEDIUM",
+            "Public toilet cleaning and maintenance",
+            {
+                "en": ("Public toilet facility near {loc} needs deep cleaning and water supply restoration {time}.", "Public toilet maintenance needed at {loc}."),
+                "ta": ("{loc} அருகே உள்ள பொது கழிப்பறை சுத்தம் செய்யப்படாமல் அசுத்தமாக உள்ளது {time}.", "Public toilet cleaning needed at {loc}."),
+                "ta-en": ("{loc} public toilet clean pannama romba unhygienic-aa iruku {time}, maintenance venum.", "Public toilet cleaning required at {loc}."),
+                "hi": ("{loc} के पास सार्वजनिक शौचालय की सफाई और पानी की व्यवस्था की आवश्यकता है {time}।", "Public toilet cleaning needed at {loc}."),
+                "te": ("{loc} వద్ద ప్రజా మరుగుదొడ్డి శుభ్రపరచడం లేదు {time}, నిర్వహణ అవసరం.", "Public toilet maintenance needed at {loc}."),
+            },
+        ),
+        (
+            "LOW",
+            "Request for additional street dustbin",
+            {
+                "en": ("Requesting placement of an extra covered waste bin near {loc} market corner {time}.", "Additional waste bin requested at {loc}."),
+                "ta": ("{loc} சந்தை முனையில் கூடுதல் மூடிய குப்பை தொட்டி வைக்க வேண்டுகோள் {time}.", "Extra waste bin requested at {loc}."),
+                "ta-en": ("{loc} corner-la oru extra covered dustbin vaika request panren {time}.", "Extra dustbin requested at {loc}."),
+                "hi": ("{loc} बाजार के कोने पर एक अतिरिक्त ढक्कन वाला कूड़ेदान रखने का अनुरोध है {time}।", "Extra waste bin requested at {loc}."),
+                "te": ("{loc} మార్కెట్ వద్ద అదనపు చెత్త డబ్బా ఏర్పాటు చేయాలని అభ్యర్థన {time}.", "Extra waste bin requested at {loc}."),
+            },
+        ),
     ],
     "Health": [
-        ("Primary Health Centre in {loc} is out of insulin and emergency tetanus vials.", "HIGH", "en", "Essential medicine stockout at PHC", "Medicine stockout at {loc} Primary Health Centre."),
-        ("Stagnant rainwater pool behind {loc} community hall is breeding mosquitoes.", "MEDIUM", "en", "Mosquito breeding site", "Stagnant water breeding mosquitoes in {loc}."),
-        ("Cold-chain vaccine refrigerator backup battery failed at {loc} clinic.", "CRITICAL", "en", "Vaccine storage temperature risk", "Vaccine fridge backup failed at {loc} clinic."),
-        ("Request to display mobile medical camp schedule on {loc} ward notice board.", "LOW", "en", "Informational camp schedule request", "Mobile health camp schedule requested for {loc}."),
-        ("Stray dog bite incidents increasing near {loc} playground; anti-rabies stock needed.", "HIGH", "en", "Rising dog-bite cases needing vaccine stock", "Anti-rabies vaccine stock needed in {loc}."),
-        ("Food hygiene inspection requested for unrefrigerated dairy stalls in {loc}.", "MEDIUM", "en", "Food safety inspection request", "Food safety inspection requested in {loc}."),
-        ("Maternity ward waiting room fan and drinking water cooler not working in {loc} clinic.", "MEDIUM", "en", "Patient facility maintenance at clinic", "Clinic waiting room cooler broken in {loc}."),
-        ("{loc} PHC-la fever tablets and ORS packets stock illa nu solranga.", "HIGH", "ta-en", "Medicine shortage at local PHC", "Fever medicine and ORS shortage at {loc} PHC."),
-        ("{loc} area-la mosquito romba athigam aayiduchu, fogging machine anuppunga.", "MEDIUM", "ta-en", "Mosquito menace requiring fogging", "Mosquito fogging requested in {loc}."),
-        ("{loc} clinic waiting hall-la drinking water filter work aagala.", "LOW", "ta-en", "Clinic drinking water filter repair", "Water filter repair needed at {loc} clinic."),
-        ("{loc} அரசு மருத்துவமனையில் மருந்து தட்டுப்பாடு உள்ளது, உடனே வழங்கவும்.", "HIGH", "ta", "Medicine shortage at government clinic", "Medicine shortage at {loc} clinic."),
-        ("{loc} பகுதியில் கொசுத் தொல்லை அதிகமாக உள்ளது, மருந்து தெளிக்கவும்.", "MEDIUM", "ta", "Mosquito spraying request", "Mosquito fogging requested in {loc}."),
-        ("Suspected food poisoning outbreak after contaminated water in {loc} hostel; medical team needed.", "CRITICAL", "en", "Acute food/waterborne illness cluster", "Suspected poisoning cluster in {loc} requires medical team."),
+        (
+            "CRITICAL",
+            "Dengue / vector-borne disease cluster",
+            {
+                "en": ("Five confirmed dengue fever cases reported in {loc} {time}; emergency mosquito fogging and medical camp needed.", "Dengue cluster in {loc} requires urgent fogging."),
+                "ta": ("{loc} பகுதியில் டெங்கு காய்ச்சல் பாதிப்பு அதிகரித்துள்ளது {time}; உடனே கொசு மருந்து அடிக்கவும் மருத்துவ முகாம் நடத்தவும்.", "Dengue outbreak in {loc} needs emergency fogging."),
+                "ta-en": ("{loc}-la dengue fever cases increase aaguthu {time}, immediate mosquito fogging and health camp venum.", "Dengue cases reported in {loc}."),
+                "hi": ("{loc} में डेंगू बुखार के कई मामले सामने आए हैं {time}, तुरंत फॉगिंग और स्वास्थ्य शिविर की जरूरत है।", "Dengue fever cluster in {loc}."),
+                "te": ("{loc} లో డెంగ్యూ జ్వరం కేసులు పెరుగుతున్నాయి {time}, వెంటనే ఫాగింగ్ మరియు వైద్య శిబిరం ఏర్పాటు చేయండి.", "Dengue cluster in {loc} requires urgent action."),
+            },
+        ),
+        (
+            "CRITICAL",
+            "Primary Health Centre ambulance / oxygen shortage",
+            {
+                "en": ("Primary Health Centre at {loc} has no standby ambulance or emergency oxygen cylinder {time}.", "PHC ambulance and oxygen shortage at {loc}."),
+                "ta": ("{loc} ஆரம்ப சுகாதார நிலையத்தில் அவசர ஆம்புலன்ஸ் மற்றும் ஆக்ஸிஜன் வசதி இல்லை {time}.", "PHC emergency ambulance shortage at {loc}."),
+                "ta-en": ("{loc} PHC hospital-la emergency ambulance-um oxygen-um illa {time}, immediate help venum.", "PHC ambulance shortage at {loc}."),
+                "hi": ("{loc} के प्राथमिक स्वास्थ्य केंद्र में एम्बुलेंस और ऑक्सीजन की कमी है {time}, तुरंत व्यवस्था करें।", "PHC ambulance and oxygen shortage at {loc}."),
+                "te": ("{loc} ప్రాథమిక ఆరోగ్య కేంద్రంలో అత్యవసర అంబులెన్స్ మరియు ఆక్సిజన్ కొరता ఉంది {time}.", "PHC emergency shortage at {loc}."),
+            },
+        ),
+        (
+            "HIGH",
+            "Food poisoning / contaminated eatery inspection",
+            {
+                "en": ("Multiple residents fell ill with vomiting and fever after eating near {loc} {time}; food safety inspection required.", "Food poisoning cluster near {loc} needs inspection."),
+                "ta": ("{loc} பகுதியில் உணவு நச்சுத்தன்மையால் பலருக்கு வாந்தி காய்ச்சல் ஏற்பட்டுள்ளது {time}; உணவு பாதுகாப்பு ஆய்வு தேவை.", "Food safety inspection needed near {loc}."),
+                "ta-en": ("{loc} kitta food poisoning-aala naraya perukku fever vomiting vanthuruku {time}, food inspector check pannanum.", "Food poisoning incident near {loc}."),
+                "hi": ("{loc} के पास दूषित भोजन खाने से कई लोग बीमार पड़ गए हैं {time}, खाद्य सुरक्षा जांच आवश्यक है।", "Food poisoning inspection needed at {loc}."),
+                "te": ("{loc} వద్ద కలుషిత ఆహారం వల్ల పలువురు అస్వస్థతకు గురయ్యారు {time}, ఆహార తనిఖీ అవసరం.", "Food poisoning inspection needed at {loc}."),
+            },
+        ),
+        (
+            "MEDIUM",
+            "Mosquito breeding and anti-larval spraying",
+            {
+                "en": ("Heavy mosquito breeding near {loc} vacant plots {time}; requesting anti-larval spraying.", "Mosquito breeding control requested at {loc}."),
+                "ta": ("{loc} காலி மனைகளில் கொசு உற்பத்தி அதிகமாக உள்ளது {time}; மருந்து தெளிக்கவும்.", "Mosquito spraying requested at {loc}."),
+                "ta-en": ("{loc} empty plot-la kosu tholla romba athigamaa iruku {time}, fogging pannunga.", "Mosquito fogging requested at {loc}."),
+                "hi": ("{loc} के खाली प्लॉट के पास मच्छर बहुत बढ़ गए हैं {time}, लार्वा रोधी छिड़काव करें।", "Anti-larval spraying requested at {loc}."),
+                "te": ("{loc} ఖాళీ స్థలాల వద్ద దోమల బెడద ఎక్కువగా ఉంది {time}, స్ప్రే చేయండి.", "Mosquito spraying requested at {loc}."),
+            },
+        ),
+        (
+            "LOW",
+            "Immunization schedule inquiry at clinic",
+            {
+                "en": ("Requesting updated child immunization schedule timings for {loc} urban health clinic {time}.", "Clinic immunization schedule inquiry at {loc}."),
+                "ta": ("{loc} நகர்ப்புற சுகாதார நிலையத்தில் குழந்தை தடுப்பூசி நேர அட்டவணை தேவை {time}.", "Child immunization timing inquiry at {loc}."),
+                "ta-en": ("{loc} health clinic-la child vaccination timings eppo nu details venum {time}.", "Vaccination schedule inquiry at {loc}."),
+                "hi": ("{loc} शहरी स्वास्थ्य क्लिनिक में बच्चों के टीकाकरण के समय की जानकारी चाहिए {time}।", "Clinic vaccination schedule inquiry at {loc}."),
+                "te": ("{loc} ఆరోగ్య కేంద్రంలో పిల్లల టీకాల సమయాల వివరాలు కావాలి {time}.", "Immunization schedule inquiry at {loc}."),
+            },
+        ),
     ],
     "Police": [
-        ("Armed snatching and robbery reported near {loc} ATM kiosk at midnight; immediate patrol needed.", "CRITICAL", "en", "Active violent theft near ATM", "Armed snatching near {loc} ATM requires urgent police patrol."),
-        ("Hit-and-run car collision at {loc} highway junction; traffic blocked and eyewitnesses waiting for police.", "CRITICAL", "en", "Hit-and-run traffic crime requiring dispatch", "Hit-and-run collision at {loc} junction requires police."),
-        ("Repeated pickpocketing and mobile phone theft in {loc} evening market crowd.", "HIGH", "en", "Recurring theft in crowded market", "Pickpocketing and phone theft in {loc} market."),
-        ("Harassment and eve-teasing near {loc} women's college bus stop every evening.", "HIGH", "en", "Public harassment threatening safety", "Harassment reported near {loc} college bus stop."),
-        ("Illegal sand lorry movement at night through {loc} residential street violates traffic ban.", "MEDIUM", "en", "Unauthorized heavy vehicle traffic at night", "Illegal night truck movement in {loc}."),
-        ("Loudspeaker noise past 10:30 PM near {loc} marriage hall; noise violation check needed.", "MEDIUM", "en", "Late-night noise ordinance violation", "Late-night loudspeaker violation in {loc}."),
-        ("Traffic signal controller at {loc} four-way junction is dead, causing severe gridlock.", "HIGH", "en", "Traffic signal failure causing gridlock", "Traffic signal failure at {loc} junction."),
-        ("Abandoned suspicious two-wheeler parked locked for five days outside {loc} bank.", "MEDIUM", "en", "Suspicious abandoned vehicle check", "Abandoned two-wheeler outside {loc} bank."),
-        ("Cyber fraud complaint regarding fake KYC call targeting senior citizens in {loc}.", "HIGH", "en", "Financial cybercrime targeting seniors", "KYC cyber fraud reported in {loc}."),
-        ("Request to update beat constable contact number on {loc} community notice board.", "LOW", "en", "Routine beat contact board update", "Beat officer contact update requested in {loc}."),
-        ("{loc} junction-la drunken brawl and shop vandalism nadakkuthu, police immediate-aa varanum.", "CRITICAL", "ta-en", "Active public disorder and vandalism", "Drunken brawl and vandalism at {loc} junction."),
-        ("{loc} bus stop kitta mobile theft and pocket maar romba nadakkuthu.", "HIGH", "ta-en", "Frequent mobile theft at bus stop", "Mobile theft reported at {loc} bus stop."),
-        ("{loc} area-la night bike racing romba noise and accident risk-aa iruku, patrol podunga.", "HIGH", "ta-en", "Illegal street bike racing at night", "Night bike racing in {loc} requires police patrol."),
-        ("{loc} lane-la unauthorized lorry parking traffic-a block pannuthu.", "MEDIUM", "ta-en", "Illegal truck parking blocking lane", "Illegal lorry parking blocking {loc} lane."),
-        ("{loc} community police booth board-la phone number update pannunga.", "LOW", "ta-en", "Routine police booth board update", "Police booth contact update requested in {loc}."),
-        ("{loc} சந்திப்பில் போக்குவரத்து சிக்னல் வேலை செய்யாததால் கடும் நெரிசல் ஏற்பட்டுள்ளது.", "HIGH", "ta", "Traffic signal failure causing congestion", "Traffic signal failure at {loc} junction."),
-        ("{loc} பகுதியில் இரவு நேர ரோந்து காவல் பணியை அதிகரிக்க வேண்டும்.", "HIGH", "ta", "Request for increased night police patrol", "Increased night police patrol requested in {loc}."),
-        ("{loc} கடைவீதியில் திருட்டு சம்பவங்கள் அதிகரித்துள்ளன, நடவடிக்கை எடுக்கவும்.", "HIGH", "ta", "Rising theft incidents in market", "Rising theft incidents in {loc} market."),
+        (
+            "CRITICAL",
+            "Violent assault / street mugging emergency",
+            {
+                "en": ("Armed chain-snatching and assault occurred near {loc} {time}; urgent police patrol and CCTV check required.", "Assault and snatching near {loc} needs urgent patrol."),
+                "ta": ("{loc} அருகே வழிப்பறி மற்றும் தாக்குதல் சம்பவம் நடந்துள்ளது {time}; உடனே காவல்துறை ரோந்து நடவடிக்கை எடுக்கவும்.", "Snatching and assault near {loc}."),
+                "ta-en": ("{loc} pakkathula chain snatching-um assault-um nadanthuruku {time}, immediate police patrol anuppunga!", "Snatching and assault reported near {loc}."),
+                "hi": ("{loc} के पास चेन स्नैचिंग और मारपीट की घटना हुई है {time}, तुरंत पुलिस गश्त और कार्रवाई करें।", "Snatching and assault near {loc}."),
+                "te": ("{loc} వద్ద గొలుసు దొంగతనం మరియు దాడి జరిగింది {time}, వెంటనే పోలీసు పెట్రోలింగ్ పంపండి.", "Snatching and assault near {loc}."),
+            },
+        ),
+        (
+            "CRITICAL",
+            "Harassment / stalking threat near transit hub",
+            {
+                "en": ("Women commuters are facing severe harassment and intimidation near {loc} bus stop {time}; immediate police intervention needed.", "Commuter harassment near {loc} requires urgent police action."),
+                "ta": ("{loc} பேருந்து நிறுத்தம் அருகே பெண்களுக்கு தொல்லை மற்றும் அச்சுறுத்தல் உள்ளது {time}; உடனே காவல்துறை பாதுகாப்பு வேண்டும்.", "Harassment near {loc} requires police protection."),
+                "ta-en": ("{loc} bus stop kitta women commuters-ku harassment problem iruku {time}, police action immediate-aa venum.", "Harassment reported near {loc} bus stop."),
+                "hi": ("{loc} बस स्टॉप के पास महिलाओं के साथ छेड़छाड़ और धमकी की घटनाएं हो रही हैं {time}, तुरंत पुलिस कार्रवाई करें।", "Harassment near {loc} requires police intervention."),
+                "te": ("{loc} బస్ స్టాప్ వద్ద మహిళలపై వేధింపులు జరుగుతున్నాయి {time}, వెంటనే పోలీసు చర్య తీసుకోండి.", "Harassment near {loc} requires police action."),
+            },
+        ),
+        (
+            "HIGH",
+            "Nighttime burglary / shop break-in",
+            {
+                "en": ("Two retail shops near {loc} reported lock tampering and attempted burglary {time}; requesting night beat patrol.", "Attempted burglary near {loc} needs night patrol."),
+                "ta": ("{loc} கடைகளில் பூட்டு உடைத்து திருட்டு முயற்சி நடந்துள்ளது {time}; இரவு ரோந்து அதிகரிக்க வேண்டும்.", "Attempted shop burglary near {loc}."),
+                "ta-en": ("{loc} shops-la night lock break panni theft try pannirukanga {time}, night beat patrol podunga.", "Attempted burglary near {loc}."),
+                "hi": ("{loc} के पास दुकानों के ताले तोड़कर चोरी का प्रयास हुआ है {time}, रात्रि गश्त बढ़ाएं।", "Attempted burglary near {loc}."),
+                "te": ("{loc} వద్ద దుకాణాల తాళాలు పగలగొట్టి దొంగతనం ప్రయత్నం జరిగింది {time}, రాత్రి గస్తీ పెంచండి.", "Attempted burglary near {loc}."),
+            },
+        ),
+        (
+            "MEDIUM",
+            "Rash driving and illegal parking",
+            {
+                "en": ("Reckless speeding bikes and illegal double-parking near {loc} school zone {time}; traffic police enforcement needed.", "Rash driving and illegal parking near {loc}."),
+                "ta": ("{loc} பள்ளி அருகே அதிவேக இருசக்கர வாகன ஓட்டம் மற்றும் சட்டவிரோத பார்க்கிங் உள்ளது {time}; போக்குவரத்து காவல்துறை நடவடிக்கை தேவை.", "Rash driving near {loc} school zone."),
+                "ta-en": ("{loc} school kitta rash bike driving-um illegal parking-um athigamaa iruku {time}, traffic police check pannanum.", "Rash driving near {loc}."),
+                "hi": ("{loc} स्कूल के पास तेज रफ्तार बाइक और अवैध पार्किंग से खतरा है {time}, ट्रैफिक पुलिस कार्रवाई करे।", "Rash driving and illegal parking near {loc}."),
+                "te": ("{loc} పాఠశాల వద్ద అతివేగపు డ్రైవింగ్ మరియు అక్రమ పార్కింగ్ ఉంది {time}, ట్రాఫిక్ పోలీసు చర్య అవసరం.", "Rash driving near {loc}."),
+            },
+        ),
+        (
+            "LOW",
+            "Lost wallet / non-emergency document report",
+            {
+                "en": ("Reporting a lost wallet with transit ID near {loc} {time} and requesting lost-property acknowledgement.", "Lost property report near {loc}."),
+                "ta": ("{loc} அருகே பர்ஸ் மற்றும் அடையாள அட்டை தவறிவிட்டது {time}; காணாமல் போன பொருள் புகார் பதிவு செய்ய வேண்டும்.", "Lost property report near {loc}."),
+                "ta-en": ("{loc} pakkathula wallet miss aagiduchu {time}, lost property CSR acknowledgement venum.", "Lost wallet CSR request near {loc}."),
+                "hi": ("{loc} के पास पर्स और पहचान पत्र खो गया है {time}, गुमशुदगी की रसीद के लिए आवेदन है।", "Lost property report near {loc}."),
+                "te": ("{loc} వద్ద పర్సు మరియు గుర్తింపు కార్డు పోయింది {time}, ఫిర్యాదు నమోదు చేయాలి.", "Lost property report near {loc}."),
+            },
+        ),
     ],
 }
 
-LOCATIONS = [
-    "Ward 2",
-    "Ward 5",
-    "Ward 7",
-    "Ward 10",
-    "Ward 12",
-    "Ward 15",
-    "Sector 3",
-    "Sector 8",
-    "North Avenue",
-    "South Colony",
-    "East Market",
-    "West Extension",
-    "Gandhi Nagar",
-    "Station Road",
-]
+
+def normalize_text(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", text).strip().split()).lower()
 
 
-def build_dataset() -> list[dict[str, str]]:
+def generate_records() -> list[dict[str, str]]:
     rng = random.Random(SEED)
     records: list[dict[str, str]] = []
-    idx = 1
+    comp_idx = 1
+    dup_group_idx = 1
 
-    # Add intentional duplicate pairs first
-    dups_by_cat: dict[str, list[tuple[tuple[str, str, str, str, str], tuple[str, str, str, str, str]]]] = {}
-    for cat, a, b in DUPLICATE_PAIRS:
-        dups_by_cat.setdefault(cat, []).append((a, b))
+    for dept in DEPARTMENTS:
+        dept_scenarios = SCENARIOS[dept]
+        dept_records: list[dict[str, str]] = []
 
-    for category, target_count in CATEGORY_TARGETS.items():
-        cat_count = 0
+        # 1) Create 25 cross-lingual / paraphrased duplicate pairs (= 50 records per dept)
+        for pair_i in range(25):
+            scen = dept_scenarios[pair_i % len(dept_scenarios)]
+            urgency, urg_reason, lang_map = scen
+            loc = LOCALITIES[(pair_i + DEPARTMENTS.index(dept) * 3) % len(LOCALITIES)]
+            gid = f"DUP-{dept[:3].upper()}-{dup_group_idx:04d}"
+            dup_group_idx += 1
 
-        # 1. Duplicate pairs
-        for pair_idx, (rec_a, rec_b) in enumerate(dups_by_cat.get(category, []), start=1):
-            group_id = f"{category.lower()}_dup_{pair_idx}"
-            for text, urgency, lang, reason, summary in (rec_a, rec_b):
-                if cat_count >= target_count:
-                    break
-                records.append(
+            lang_a = LANGUAGES[pair_i % len(LANGUAGES)]
+            lang_b = LANGUAGES[(pair_i + 1) % len(LANGUAGES)]
+            for lang in (lang_a, lang_b):
+                t_phrase = rng.choice(TIME_PHRASES[lang])
+                tmpl, sum_tmpl = lang_map[lang]
+                orig = tmpl.format(loc=loc, time=t_phrase)
+                summ = sum_tmpl.format(loc=loc)
+                dept_records.append(
                     {
-                        "complaint_id": f"SYN-{idx:04d}",
-                        "complaint_text": text,
-                        "category": category,
-                        "urgency": urgency,
+                        "complaint_id": f"SYN-{comp_idx:04d}",
+                        "original_complaint": orig,
+                        "complaint_text": orig,
                         "language": lang,
-                        "urgency_reason": reason,
-                        "summary_reference": summary,
-                        "duplicate_group_id": group_id,
+                        "normalised_text": normalize_text(orig),
+                        "department": dept,
+                        "category": dept,
+                        "urgency": urgency,
+                        "summary": summ,
+                        "summary_reference": summ,
+                        "duplicate_group_id": gid,
+                        "urgency_reason": urg_reason,
                     }
                 )
-                idx += 1
-                cat_count += 1
+                comp_idx += 1
 
-        # 2. Unique varied scenarios (shuffled locations so each record is distinct)
-        scenarios = list(SCENARIOS[category])
-        loc_pool = list(LOCATIONS)
-        rng.shuffle(loc_pool)
-        scenario_cursor = 0
-        pass_num = 0
-
-        while cat_count < target_count:
-            tmpl, urgency, lang, reason, sum_tmpl = scenarios[scenario_cursor % len(scenarios)]
-            loc = loc_pool[(scenario_cursor + pass_num * 3) % len(loc_pool)]
-            if pass_num > 0:
-                loc = f"{loc} Block {pass_num + 1}"
-
-            text = tmpl.format(loc=loc)
-            summary = sum_tmpl.format(loc=loc)
-            records.append(
+        # 2) Fill remaining 150 unique records per dept (= 200 total per dept)
+        remaining = PER_DEPT_TARGET - len(dept_records)
+        for i in range(remaining):
+            scen = dept_scenarios[i % len(dept_scenarios)]
+            urgency, urg_reason, lang_map = scen
+            lang = LANGUAGES[i % len(LANGUAGES)]
+            loc = LOCALITIES[(i * 7 + pair_i + DEPARTMENTS.index(dept)) % len(LOCALITIES)]
+            t_phrase = TIME_PHRASES[lang][(i + DEPARTMENTS.index(dept)) % len(TIME_PHRASES[lang])]
+            tmpl, sum_tmpl = lang_map[lang]
+            orig = tmpl.format(loc=loc, time=t_phrase)
+            summ = sum_tmpl.format(loc=loc)
+            gid = f"UNQ-{dept[:3].upper()}-{comp_idx:04d}"
+            dept_records.append(
                 {
-                    "complaint_id": f"SYN-{idx:04d}",
-                    "complaint_text": text,
-                    "category": category,
-                    "urgency": urgency,
+                    "complaint_id": f"SYN-{comp_idx:04d}",
+                    "original_complaint": orig,
+                    "complaint_text": orig,
                     "language": lang,
-                    "urgency_reason": reason,
-                    "summary_reference": summary,
-                    "duplicate_group_id": f"unique_{idx:03d}",
+                    "normalised_text": normalize_text(orig),
+                    "department": dept,
+                    "category": dept,
+                    "urgency": urgency,
+                    "summary": summ,
+                    "summary_reference": summ,
+                    "duplicate_group_id": gid,
+                    "urgency_reason": urg_reason,
                 }
             )
-            idx += 1
-            cat_count += 1
-            scenario_cursor += 1
-            if scenario_cursor % len(scenarios) == 0:
-                pass_num += 1
+            comp_idx += 1
+
+        records.extend(dept_records)
 
     return records
 
 
 def main() -> None:
-    records = build_dataset()
+    records = generate_records()
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     fieldnames = [
         "complaint_id",
+        "original_complaint",
         "complaint_text",
+        "language",
+        "normalised_text",
+        "department",
         "category",
         "urgency",
-        "language",
-        "urgency_reason",
+        "summary",
         "summary_reference",
         "duplicate_group_id",
+        "urgency_reason",
     ]
-
-    with CSV_PATH.open("w", newline="", encoding="utf-8") as f:
+    with CSV_PATH.open("w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(records)
 
-    metadata = {
+    dept_counts = dict(Counter(r["department"] for r in records))
+    lang_counts = dict(Counter(r["language"] for r in records))
+    urg_counts = dict(Counter(r["urgency"] for r in records))
+    grp_counts = Counter(r["duplicate_group_id"] for r in records)
+    dup_groups = sum(1 for c in grp_counts.values() if c > 1)
+
+    meta = {
         "dataset_type": "synthetic",
         "seed": SEED,
         "total_records": len(records),
-        "category_distribution": dict(Counter(r["category"] for r in records)),
-        "urgency_distribution": dict(Counter(r["urgency"] for r in records)),
-        "language_distribution": dict(Counter(r["language"] for r in records)),
-        "unique_duplicate_groups": len({r["duplicate_group_id"] for r in records}),
-        "privacy_notice": "100% synthetic data; contains no real citizen personal information.",
+        "department_distribution": dept_counts,
+        "language_distribution": lang_counts,
+        "urgency_distribution": urg_counts,
+        "duplicate_groups": dup_groups,
+        "duplicate_records": sum(c for c in grp_counts.values() if c > 1),
+        "pii_present": False,
     }
-    META_PATH.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-    print(json.dumps(metadata, indent=2))
+    META_PATH.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    print(json.dumps(meta, indent=2))
 
 
 if __name__ == "__main__":

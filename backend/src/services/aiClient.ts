@@ -123,3 +123,112 @@ export async function analyzeComplaintWithAi(
     clearTimeout(timer);
   }
 }
+
+export interface VisionImageInput {
+  filename: string;
+  mime_type: string;
+  base64_data: string;
+  label: 'CITIZEN' | 'BEFORE' | 'AFTER';
+}
+
+export interface VisualAnalysisPayload {
+  complaint_id: string;
+  complaint_description: string;
+  department: string;
+  approved_location?: string;
+  images: VisionImageInput[];
+}
+
+export interface VisualAnalysisResult {
+  visual_summary: string;
+  observed_issues: string[];
+  possible_cause: string;
+  suggested_actions: string[];
+  visible_safety_concerns: string[];
+  evidence_quality: 'HIGH' | 'MEDIUM' | 'LOW' | 'INSUFFICIENT';
+  confidence: number;
+  requires_human_review: boolean;
+  limitations: string;
+  provider: string;
+}
+
+export async function analyzeVisualEvidenceWithAi(
+  env: Env,
+  payload: VisualAnalysisPayload,
+  timeoutMs = 20000,
+): Promise<VisualAnalysisResult | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const url = new URL('/triage/visual-analysis', env.AI_SERVICE_URL);
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Token': env.INTERNAL_SERVICE_TOKEN,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as VisualAnalysisResult;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface BeforeAfterComparisonPayload {
+  complaint_id: string;
+  complaint_description: string;
+  department: string;
+  work_performed?: string;
+  before_images: VisionImageInput[];
+  after_images: VisionImageInput[];
+}
+
+export interface BeforeAfterComparisonResult {
+  before_observations: string[];
+  after_observations: string[];
+  visible_changes: string[];
+  apparent_improvement:
+    | 'VISIBLE_IMPROVEMENT'
+    | 'PARTIAL_IMPROVEMENT'
+    | 'NO_CLEAR_IMPROVEMENT'
+    | 'INSUFFICIENT_EVIDENCE'
+    | 'HUMAN_REVIEW_REQUIRED';
+  remaining_visible_issues: string[];
+  evidence_sufficiency: 'SUFFICIENT' | 'PARTIAL' | 'INSUFFICIENT';
+  confidence: number;
+  requires_admin_verification: boolean;
+  limitations: string;
+  provider: string;
+}
+
+export async function compareBeforeAfterWithAi(
+  env: Env,
+  payload: BeforeAfterComparisonPayload,
+  timeoutMs = 25000,
+): Promise<BeforeAfterComparisonResult | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const url = new URL('/triage/before-after-comparison', env.AI_SERVICE_URL);
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Token': env.INTERNAL_SERVICE_TOKEN,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as BeforeAfterComparisonResult;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

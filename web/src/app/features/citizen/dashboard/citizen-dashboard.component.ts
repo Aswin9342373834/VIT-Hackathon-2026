@@ -1,9 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { RealtimeService } from '../../../core/services/realtime.service';
 import { StatusBadgeComponent } from '../components/status-badge.component';
 import { COMPLAINT_STATUSES, type ComplaintItem } from '../models/citizen.models';
 import { CitizenService } from '../services/citizen.service';
@@ -14,9 +15,11 @@ import { CitizenService } from '../services/citizen.service';
   imports: [RouterLink, DatePipe, StatusBadgeComponent],
   templateUrl: './citizen-dashboard.component.html',
 })
-export class CitizenDashboardComponent implements OnInit {
+export class CitizenDashboardComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly citizenService = inject(CitizenService);
+  private readonly realtimeService = inject(RealtimeService);
+  private realtimeSub?: Subscription;
 
   readonly user = this.authService.currentUser;
   readonly complaints = signal<ComplaintItem[]>([]);
@@ -53,6 +56,14 @@ export class CitizenDashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadDashboardData();
+    this.realtimeService.connect();
+    this.realtimeSub = this.realtimeService.events$.subscribe(() => {
+      this.loadDashboardData();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.realtimeSub?.unsubscribe();
   }
 
   loadDashboardData(): void {

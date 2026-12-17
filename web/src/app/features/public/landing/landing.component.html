@@ -1,0 +1,99 @@
+<!-- Hero -->
+<section class="bg-gradient-to-br from-[#0f2942] via-[#133b5c] to-[#0d9488] text-white">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-24 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+    <div class="lg:col-span-7 space-y-6">
+      <span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-medium text-teal-100 border border-white/15">
+        VIT Chennai — HackNorth Polar Edition • Problem Statement 1.3
+      </span>
+      <h1 class="text-3xl sm:text-5xl font-bold tracking-tight leading-tight">
+        {{ appName }}: AI-Powered Petition Triage for Citizen Grievances
+      </h1>
+      <p class="text-base sm:text-lg text-teal-100 font-medium">
+        {{ tagline }}
+      </p>
+      <p class="text-sm sm:text-base text-slate-200 max-w-2xl leading-relaxed">
+        Submit civic complaints in English, Tamil, or Tamil-English. Our AI triage engine recommends the right department, prioritizes urgent hazards, summarizes narratives, and flags similar petitions—while keeping human officers in control.
+      </p>
+      <div class="flex flex-wrap gap-3 pt-2">
+        <a routerLink="/auth/register" class="rounded-lg bg-white px-5 py-3 text-sm font-semibold text-[#0f2942] shadow-sm hover:bg-teal-50 transition">
+          Register as Citizen
+        </a>
+        <a routerLink="/auth/login" class="rounded-lg border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/20 transition">
+          Sign In to Portal
+        </a>
+      </div>
+    </div>
+
+    <div class="lg:col-span-5">
+      <div class="rounded-2xl bg-white/10 border border-white/20 p-6 backdrop-blur-sm space-y-4">
+        <div class="flex items-center justify-between text-xs text-teal-100">
+          <span class="font-semibold uppercase tracking-wider">Triage Preview</span>
+          <span class="rounded-full bg-teal-400/20 px-2.5 py-0.5 text-teal-100">Advisory AI</span>
+        </div>
+        <div class="rounded-xl bg-white text-slate-900 p-4 space-y-2.5 shadow-md">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-bold text-teal-700">JS-2026-SAMPLE</span>
+            <span class="rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-[11px] font-semibold text-red-700">
+              CRITICAL
+            </span>
+          </div>
+          <p class="text-sm font-semibold text-[#0f2942]">Live electric wire sparking near school gate</p>
+          <p class="text-xs text-slate-600">
+            Recommended Department: <strong>Electricity</strong> • Human Review: <strong>Required</strong>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Features Overview -->
+<section class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16">
+  <div class="text-center max-w-2xl mx-auto">
+    <h2 class="text-2xl sm:text-3xl font-bold text-[#0f2942]">Intelligent Grievance Triage</h2>
+    <p class="mt-2 text-sm text-slate-600">Built for transparent civic governance across Web, Mobile, Express API, and FastAPI ML.</p>
+  </div>
+  <div class="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
+    @for (h of highlights; track h.title) {
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 class="text-base font-bold text-[#0f2942]">{{ h.title }}</h3>
+        <p class="mt-2 text-sm text-slate-600 leading-relaxed">{{ h.description }}</p>
+      </div>
+    }
+  </div>
+</section>
+
+<!-- How It Works Preview -->
+<section class="bg-slate-50 border-y border-slate-200 py-16">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <h2 class="text-2xl font-bold text-[#0f2942] text-center">How JANASETU AI Works</h2>
+    <div class="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      @for (s of steps; track s.step) {
+        <div class="rounded-xl border border-slate-200 bg-white p-5">
+          <span class="font-mono text-xs font-bold text-teal-700">STEP {{ s.step }}</span>
+          <h3 class="mt-2 text-base font-bold text-[#0f2942]">{{ s.title }}</h3>
+          <p class="mt-1.5 text-xs text-slate-600 leading-relaxed">{{ s.text }}</p>
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Demo / Benchmark Stats -->
+<section class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16">
+  <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 mb-8">
+    <div>
+      <h2 class="text-2xl font-bold text-[#0f2942]">Platform Benchmarks</h2>
+      <p class="text-xs text-slate-500">Demo &amp; synthetic evaluation benchmarks (not live production traffic).</p>
+    </div>
+    <a routerLink="/features" class="text-sm font-semibold text-teal-700 hover:underline">Explore all features →</a>
+  </div>
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    @for (m of demoMetrics; track m.label) {
+      <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-2xl font-bold text-[#0f2942]">{{ m.value }}</p>
+        <p class="mt-1 text-xs text-slate-600">{{ m.label }}</p>
+      </div>
+    }
+  </div>
+</section>

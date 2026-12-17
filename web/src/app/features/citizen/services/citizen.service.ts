@@ -6,8 +6,10 @@ import type { ApiResponse, AuthUser } from '../../../core/models/auth.models';
 import { ApiService } from '../../../core/services/api.service';
 import type {
   AttachmentMetadata,
+  CitizenResolutionFeedback,
   ComplaintDetailResponse,
   ComplaintItem,
+  ComplaintResolutionReport,
   CreateComplaintPayload,
   DepartmentItem,
   NotificationItem,
@@ -71,6 +73,28 @@ export class CitizenService {
     return this.api
       .get<ComplaintDetailResponse>(`/complaints/${encodeURIComponent(id)}`)
       .pipe(map((res) => res.data));
+  }
+
+  getResolutionReport(id: string): Observable<ComplaintResolutionReport | null> {
+    return this.api
+      .get<ComplaintResolutionReport | null>(`/complaints/${encodeURIComponent(id)}/resolution-report`)
+      .pipe(map((res) => res.data));
+  }
+
+  submitResolutionFeedback(
+    id: string,
+    payload: { solved: boolean; comment?: string },
+  ): Observable<CitizenResolutionFeedback> {
+    return this.api
+      .post<CitizenResolutionFeedback>(`/complaints/${encodeURIComponent(id)}/citizen-feedback`, payload)
+      .pipe(map((res) => res.data));
+  }
+
+  fetchAttachmentBlob(id: string, filename: string): Observable<Blob> {
+    return this.http.get(
+      `${this.baseUrl}/complaints/${encodeURIComponent(id)}/attachments/${encodeURIComponent(filename)}`,
+      { responseType: 'blob' },
+    );
   }
 
   trackComplaint(referenceId: string): Observable<TrackComplaintResponse> {

@@ -8,6 +8,7 @@ import 'core/services/token_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/login_screen.dart';
 import 'features/dashboard/citizen_shell_screen.dart';
+import 'features/officer/officer_shell_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,6 +63,10 @@ class _AuthGate extends StatelessWidget {
 
     if (!auth.isAuthenticated) {
       return const LoginScreen();
+    }
+
+    if (auth.user?.role == 'officer') {
+      return const OfficerShellScreen();
     }
 
     return const CitizenShellScreen();

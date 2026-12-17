@@ -5,6 +5,11 @@ import { environment } from '../../../../environments/environment';
 import type { ApiResponse } from '../../../core/models/auth.models';
 import { ApiService } from '../../../core/services/api.service';
 import type {
+  AiComparisonRecord,
+  AiVisualAnalysisRecord,
+  ComplaintResolutionReport,
+} from '../../citizen/models/citizen.models';
+import type {
   AnalyticsOverview,
   AssignComplaintPayload,
   AssignComplaintResponse,
@@ -57,5 +62,130 @@ export class OfficerService {
 
   getDepartments(): Observable<DepartmentItem[]> {
     return this.api.get<DepartmentItem[]>('/departments').pipe(map((res) => res.data));
+  }
+
+  getResolutionReport(id: string): Observable<ComplaintResolutionReport | null> {
+    return this.api
+      .get<ComplaintResolutionReport | null>(`/complaints/${encodeURIComponent(id)}/resolution-report`)
+      .pipe(map((res) => res.data));
+  }
+
+  recordFieldInspection(
+    id: string,
+    payload: {
+      latitude?: number;
+      longitude?: number;
+      accuracyMeters?: number;
+      address?: string;
+      manualCorrectionNote?: string;
+      inspectionTimestamp?: string;
+    },
+  ): Observable<ComplaintResolutionReport> {
+    return this.api
+      .patch<ComplaintResolutionReport>(
+        `/complaints/${encodeURIComponent(id)}/field-inspection`,
+        payload,
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  uploadResolutionEvidence(
+    id: string,
+    evidenceType: 'BEFORE' | 'AFTER',
+    files: File[],
+    gps?: { latitude: number; longitude: number; accuracyMeters?: number },
+  ): Observable<unknown> {
+    const formData = new FormData();
+    formData.append('evidenceType', evidenceType);
+    if (gps) {
+      formData.append('latitude', String(gps.latitude));
+      formData.append('longitude', String(gps.longitude));
+      if (gps.accuracyMeters !== undefined) {
+        formData.append('accuracyMeters', String(gps.accuracyMeters));
+      }
+    }
+    for (const file of files) {
+      formData.append('files', file, file.name);
+    }
+    return this.http
+      .post<ApiResponse<unknown>>(
+        `${this.baseUrl}/complaints/${encodeURIComponent(id)}/evidence`,
+        formData,
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  removeResolutionEvidence(
+    id: string,
+    evidenceType: 'BEFORE' | 'AFTER',
+    filename: string,
+  ): Observable<unknown> {
+    return this.http
+      .delete<ApiResponse<unknown>>(
+        `${this.baseUrl}/complaints/${encodeURIComponent(id)}/evidence/${evidenceType}/${encodeURIComponent(filename)}`,
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  requestAiVisualAnalysis(id: string): Observable<AiVisualAnalysisRecord> {
+    return this.api
+      .post<AiVisualAnalysisRecord>(
+        `/complaints/${encodeURIComponent(id)}/ai-visual-analysis`,
+        {},
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  updateWorkProgress(
+    id: string,
+    payload: {
+      status?: 'In Progress' | 'Work Reported Completed';
+      workDescription: string;
+      materialsUsed?: string;
+      actionsTaken?: string;
+      remainingIssues?: string;
+      followUpRequired?: boolean;
+      officerRemarks?: string;
+    },
+  ): Observable<ComplaintResolutionReport> {
+    return this.api
+      .patch<ComplaintResolutionReport>(
+        `/complaints/${encodeURIComponent(id)}/work-progress`,
+        payload,
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  requestAiComparison(id: string): Observable<AiComparisonRecord> {
+    return this.api
+      .post<AiComparisonRecord>(`/complaints/${encodeURIComponent(id)}/ai-comparison`, {})
+      .pipe(map((res) => res.data));
+  }
+
+  submitResolutionReport(
+    id: string,
+    payload: {
+      workDescription: string;
+      materialsUsed?: string;
+      actionsTaken?: string;
+      remainingIssues?: string;
+      followUpRequired?: boolean;
+      officerRemarks: string;
+      photoExceptionReason?: string;
+    },
+  ): Observable<ComplaintResolutionReport> {
+    return this.api
+      .post<ComplaintResolutionReport>(
+        `/complaints/${encodeURIComponent(id)}/resolution-report`,
+        payload,
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  fetchAttachmentBlob(id: string, filename: string): Observable<Blob> {
+    return this.http.get(
+      `${this.baseUrl}/complaints/${encodeURIComponent(id)}/attachments/${encodeURIComponent(filename)}`,
+      { responseType: 'blob' },
+    );
   }
 }

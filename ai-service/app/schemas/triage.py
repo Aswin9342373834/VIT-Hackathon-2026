@@ -8,6 +8,8 @@ class SimilarComplaintCandidate(BaseModel):
     complaint_id: str = Field(min_length=1, max_length=100)
     text: str = Field(min_length=1, max_length=5000)
     summary: str | None = None
+    department: str | None = None
+    reference_id: str | None = None
 
 
 class TriageAnalyzeRequest(BaseModel):
@@ -36,6 +38,8 @@ class SimilarComplaintMatch(BaseModel):
     similarity_score: float
     summary: str
     match_explanation: str
+    department: str | None = None
+    reference_id: str | None = None
 
 
 class TriageAnalyzeResponse(BaseModel):
@@ -46,6 +50,8 @@ class TriageAnalyzeResponse(BaseModel):
     predicted_urgency: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
     urgency_confidence: float
     summary: str
+    detected_language: str = "en"
+    translated_text: str | None = None
     similar_complaints: list[SimilarComplaintMatch]
     explanation: str
     urgency_explanation: str

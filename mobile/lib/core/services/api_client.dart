@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import '../config/app_config.dart';
 import '../models/auth_models.dart';
 import 'token_storage.dart';
@@ -50,14 +51,31 @@ class ApiClient {
     return _decode(response);
   }
 
-  Future<Map<String, dynamic>> uploadFiles(String path, List<File> files) async {
+  Future<Map<String, dynamic>> delete(String path) async {
+    final headers = await _headers();
+    final response = await _send(() => _http.delete(Uri.parse('$baseUrl$path'), headers: headers));
+    return _decode(response);
+  }
+
+  Future<Map<String, dynamic>> uploadFiles(
+    String path,
+    List<File> files, {
+    Map<String, String> fields = const {},
+  }) async {
     final token = await _tokenStorage.readToken();
     final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
     if (token != null && token.isNotEmpty) {
       request.headers['Authorization'] = 'Bearer $token';
     }
+    request.fields.addAll(fields);
     for (final file in files) {
-      request.files.add(await http.MultipartFile.fromPath('files', file.path));
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          'files',
+          file.path,
+          contentType: _mediaTypeForPath(file.path),
+        ),
+      );
     }
 
     try {
@@ -66,6 +84,23 @@ class ApiClient {
       return _decode(response);
     } on SocketException {
       throw ApiException('Unable to reach server. Please check your connection.');
+    }
+  }
+
+  MediaType? _mediaTypeForPath(String filePath) {
+    final ext = filePath.split('.').last.toLowerCase();
+    switch (ext) {
+      case 'jpg':
+      case 'jpeg':
+        return MediaType('image', 'jpeg');
+      case 'png':
+        return MediaType('image', 'png');
+      case 'webp':
+        return MediaType('image', 'webp');
+      case 'pdf':
+        return MediaType('application', 'pdf');
+      default:
+        return null;
     }
   }
 

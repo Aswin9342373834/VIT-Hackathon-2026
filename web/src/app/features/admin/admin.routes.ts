@@ -25,6 +25,13 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       {
+        path: 'resolution-verification',
+        loadComponent: () =>
+          import('./resolution-verification/admin-resolution-verification.component').then(
+            (m) => m.AdminResolutionVerificationComponent,
+          ),
+      },
+      {
         path: 'citizens',
         loadComponent: () =>
           import('./citizens/admin-citizens.component').then((m) => m.AdminCitizensComponent),

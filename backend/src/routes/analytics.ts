@@ -15,7 +15,7 @@ export function createAnalyticsRouter(env: Env): Router {
     auth,
     requireRole('officer', 'admin'),
     asyncHandler(async (req, res) => {
-      const { complaints } = getCollections(getDatabase());
+      const { complaints, users } = getCollections(getDatabase());
       const query =
         req.user!.role === 'officer' && req.user!.department
           ? { department: req.user!.department }
@@ -33,6 +33,44 @@ export function createAnalyticsRouter(env: Env): Router {
         byDepartment[item.department] = (byDepartment[item.department] ?? 0) + 1;
       }
 
+      let usersByRole: Record<string, number> | undefined;
+      let officerWorkload: Array<{
+        id: string;
+        name: string;
+        email: string;
+        department: string | null;
+        assigned: number;
+        pending: number;
+        inProgress: number;
+        resolved: number;
+      }> | undefined;
+
+      if (req.user!.role === 'admin') {
+        const allUsers = await users.find({}).toArray();
+        usersByRole = {
+          citizen: allUsers.filter((u) => u.role === 'citizen').length,
+          officer: allUsers.filter((u) => u.role === 'officer').length,
+          admin: allUsers.filter((u) => u.role === 'admin').length,
+          total: allUsers.length,
+        };
+
+        const officers = allUsers.filter((u) => u.role === 'officer');
+        officerWorkload = officers.map((off) => {
+          const offId = off._id!.toHexString();
+          const mine = list.filter((c) => c.assignedOfficerId?.toHexString() === offId);
+          return {
+            id: offId,
+            name: off.name,
+            email: off.email,
+            department: off.department ?? null,
+            assigned: mine.length,
+            pending: mine.filter((c) => c.status === 'Submitted' || c.status === 'In Review' || c.status === 'Assigned').length,
+            inProgress: mine.filter((c) => c.status === 'In Progress').length,
+            resolved: mine.filter((c) => c.status === 'Resolved' || c.status === 'Closed').length,
+          };
+        });
+      }
+
       res.json({
         success: true,
         data: {
@@ -40,6 +78,8 @@ export function createAnalyticsRouter(env: Env): Router {
           byStatus,
           byUrgency,
           byDepartment,
+          ...(usersByRole ? { usersByRole } : {}),
+          ...(officerWorkload ? { officerWorkload } : {}),
         },
       });
     }),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../models/complaint_models.dart';
@@ -15,6 +16,27 @@ class CitizenProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _isSubmitting = false;
   String? _errorMessage;
+  Timer? _realtimeTimer;
+
+  void startRealtimeSync({Duration interval = const Duration(seconds: 20)}) {
+    _realtimeTimer?.cancel();
+    _realtimeTimer = Timer.periodic(interval, (_) {
+      if (!_isLoading && !_isSubmitting) {
+        loadDashboard();
+      }
+    });
+  }
+
+  void stopRealtimeSync() {
+    _realtimeTimer?.cancel();
+    _realtimeTimer = null;
+  }
+
+  @override
+  void dispose() {
+    stopRealtimeSync();
+    super.dispose();
+  }
 
   List<ComplaintItem> get complaints => _complaints;
   List<NotificationItem> get notifications => _notifications;
@@ -81,20 +103,34 @@ class CitizenProvider extends ChangeNotifier {
     required String description,
     required String department,
     String? address,
+    Map<String, dynamic>? locationDetails,
     double? latitude,
     double? longitude,
     List<File> attachments = const [],
   }) async {
+    if (_isSubmitting) return null;
     _isSubmitting = true;
     _errorMessage = null;
     notifyListeners();
 
     try {
+      final cleanDetails = <String, dynamic>{};
+      if (locationDetails != null) {
+        locationDetails.forEach((key, value) {
+          if (value is String) {
+            if (value.trim().isNotEmpty) cleanDetails[key] = value.trim();
+          } else if (value != null) {
+            cleanDetails[key] = value;
+          }
+        });
+      }
+
       final body = <String, dynamic>{
         'title': title.trim(),
         'description': description.trim(),
         'department': department,
         if (address != null && address.trim().isNotEmpty) 'address': address.trim(),
+        if (cleanDetails.isNotEmpty) 'locationDetails': cleanDetails,
         if (latitude != null && longitude != null)
           'location': {
             'type': 'Point',

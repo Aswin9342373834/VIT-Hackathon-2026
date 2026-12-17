@@ -1,0 +1,26 @@
+﻿{
+  "dataset_type": "synthetic",
+  "seed": 2026,
+  "total_records": 200,
+  "category_distribution": {
+    "Water": 40,
+    "Roads": 35,
+    "Electricity": 35,
+    "Sanitation": 35,
+    "Health": 30,
+    "Police": 25
+  },
+  "urgency_distribution": {
+    "CRITICAL": 42,
+    "HIGH": 74,
+    "MEDIUM": 58,
+    "LOW": 26
+  },
+  "language_distribution": {
+    "en": 120,
+    "ta-en": 49,
+    "ta": 31
+  },
+  "unique_duplicate_groups": 193,
+  "privacy_notice": "100% synthetic data; contains no real citizen personal information."
+}

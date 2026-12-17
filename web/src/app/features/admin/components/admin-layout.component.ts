@@ -22,6 +22,7 @@ export class AdminLayoutComponent implements OnInit {
 
   readonly navItems = [
     { label: 'Dashboard', path: '/admin/dashboard' },
+    { label: 'Resolution Verification', path: '/admin/resolution-verification' },
     { label: 'All Complaints', path: '/admin/complaints' },
     { label: 'Citizens', path: '/admin/citizens' },
     { label: 'Officers', path: '/admin/officers' },

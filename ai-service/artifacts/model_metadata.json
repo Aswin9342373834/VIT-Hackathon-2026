@@ -1,9 +1,9 @@
 {
-  "model_version": "baseline-tfidf-logreg-v1.0.0",
-  "algorithm": "Pure-Python TF-IDF (word 1-2 ngrams + char_wb 3-5 ngrams) + Multinomial Logistic Regression (balanced)",
-  "total_records": 200,
-  "train_records": 160,
-  "test_records": 40,
+  "model_version": "multilingual-tfidf-logreg-v2.0.0",
+  "algorithm": "Multilingual Normalized + Cross-Lingual Bridged TF-IDF (word 1-2 + char_wb 3-5) + Multinomial Logistic Regression",
+  "total_records": 1200,
+  "train_records": 960,
+  "test_records": 240,
   "split_strategy": "Stratified group-aware 80/20 split grouped by duplicate_group_id",
   "department_classes": [
     "Electricity",

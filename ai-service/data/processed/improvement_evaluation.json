@@ -1,0 +1,218 @@
+{
+  "train_augmented_total": 559,
+  "train_augmented_dept_dist": {
+    "Electricity": 118,
+    "Health": 57,
+    "Police": 66,
+    "Roads": 85,
+    "Sanitation": 145,
+    "Water": 88
+  },
+  "train_augmented_urg_dist": {
+    "HIGH": 287,
+    "MEDIUM": 170,
+    "CRITICAL": 77,
+    "LOW": 25
+  },
+  "untouched_test_total": 104,
+  "production_v2": {
+    "department": {
+      "accuracy": 0.7019,
+      "precision_macro": 0.653,
+      "recall_macro": 0.6826,
+      "macro_f1": 0.653,
+      "per_class_f1": {
+        "Electricity": 0.6818,
+        "Health": 0.8,
+        "Police": 0.3333,
+        "Roads": 0.6154,
+        "Sanitation": 0.8421,
+        "Water": 0.6452
+      },
+      "per_class_recall": {
+        "Electricity": 0.625,
+        "Health": 0.9091,
+        "Police": 0.5,
+        "Roads": 0.7059,
+        "Sanitation": 0.8,
+        "Water": 0.5556
+      }
+    },
+    "per_language_dept_f1": {
+      "en": 0.6429,
+      "ta": 0.5925,
+      "ta-en": 0.6843
+    },
+    "urgency": {
+      "accuracy": 0.1538,
+      "precision_macro": 0.3998,
+      "recall_macro": 0.2704,
+      "macro_f1": 0.1471,
+      "per_class_f1": {
+        "LOW": 0.1538,
+        "MEDIUM": 0.0408,
+        "HIGH": 0.2899,
+        "CRITICAL": 0.1039
+      },
+      "per_class_recall": {
+        "LOW": 0.1667,
+        "MEDIUM": 0.0208,
+        "HIGH": 0.2273,
+        "CRITICAL": 0.6667
+      }
+    },
+    "critical_recall": 0.6667,
+    "latency_ms_per_record": 0.527
+  },
+  "improved_experimental": {
+    "department": {
+      "accuracy": 0.9423,
+      "precision_macro": 0.9183,
+      "recall_macro": 0.9401,
+      "macro_f1": 0.9204,
+      "per_class_f1": {
+        "Electricity": 0.9796,
+        "Health": 0.9524,
+        "Police": 0.8,
+        "Roads": 0.8667,
+        "Sanitation": 0.9508,
+        "Water": 0.973
+      },
+      "per_class_recall": {
+        "Electricity": 1.0,
+        "Health": 0.9091,
+        "Police": 1.0,
+        "Roads": 0.7647,
+        "Sanitation": 0.9667,
+        "Water": 1.0
+      }
+    },
+    "per_language_dept_f1": {
+      "en": 0.963,
+      "ta": 0.8396,
+      "ta-en": 0.8333
+    },
+    "urgency": {
+      "accuracy": 0.7885,
+      "precision_macro": 0.8543,
+      "recall_macro": 0.8097,
+      "macro_f1": 0.8197,
+      "per_class_f1": {
+        "LOW": 0.8,
+        "MEDIUM": 0.764,
+        "HIGH": 0.7917,
+        "CRITICAL": 0.9231
+      },
+      "per_class_recall": {
+        "LOW": 0.6667,
+        "MEDIUM": 0.7083,
+        "HIGH": 0.8636,
+        "CRITICAL": 1.0
+      }
+    },
+    "critical_recall": 1.0,
+    "latency_ms_per_record": 0.522,
+    "dept_confusion_matrix": {
+      "labels": [
+        "Electricity",
+        "Health",
+        "Police",
+        "Roads",
+        "Sanitation",
+        "Water"
+      ],
+      "matrix": [
+        [
+          24,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          10,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          4,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          1,
+          13,
+          2,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          29,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          18
+        ]
+      ]
+    },
+    "urgency_confusion_matrix": {
+      "labels": [
+        "LOW",
+        "MEDIUM",
+        "HIGH",
+        "CRITICAL"
+      ],
+      "matrix": [
+        [
+          4,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          34,
+          14,
+          0
+        ],
+        [
+          0,
+          5,
+          38,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          6
+        ]
+      ]
+    }
+  },
+  "promotion_checks": {
+    "better_macro_f1": true,
+    "improved_police_recall": true,
+    "critical_recall_ge_prod": true,
+    "no_language_degradation": true,
+    "supports_all_5_languages_hi_te": false
+  },
+  "promote_to_production": false
+}

@@ -49,23 +49,40 @@
               <p class="mt-1.5 text-sm text-slate-700 whitespace-pre-line">{{ d.complaint.description }}</p>
             </div>
 
-            @if (d.complaint.address) {
-              <div class="text-xs text-slate-600">
-                <strong class="text-slate-800">Location:</strong> {{ d.complaint.address }}
+            @if (d.complaint.address || citizenMapUrl()) {
+              <div class="text-xs text-slate-600 flex flex-wrap items-center gap-3">
+                @if (d.complaint.address) {
+                  <span><strong class="text-slate-800">Location:</strong> {{ d.complaint.address }}</span>
+                }
+                @if (citizenMapUrl(); as mapUrl) {
+                  <a
+                    [href]="mapUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                  >
+                    Open / Navigate to Complaint Location ↗
+                  </a>
+                }
               </div>
             }
 
             @if (d.complaint.attachments.length > 0) {
               <div>
-                <h2 class="text-sm font-semibold text-slate-800">Evidence Attachments</h2>
-                <ul class="mt-2 space-y-1.5">
+                <h2 class="text-sm font-semibold text-slate-800">Citizen Evidence Attachments</h2>
+                <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
                   @for (att of d.complaint.attachments; track att.filename) {
-                    <li class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 flex items-center justify-between">
-                      <span>{{ att.originalName }} ({{ att.mimeType }})</span>
-                      <span class="text-slate-500">{{ (att.sizeBytes / 1024).toFixed(1) }} KB</span>
-                    </li>
+                    <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700 space-y-2">
+                      @if (previewUrls()[att.filename]; as imgUrl) {
+                        <img [src]="imgUrl" [alt]="att.originalName" class="h-28 w-full rounded object-cover" />
+                      }
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="truncate">{{ att.originalName }}</span>
+                        <span class="text-slate-500">{{ (att.sizeBytes / 1024).toFixed(1) }} KB</span>
+                      </div>
+                    </div>
                   }
-                </ul>
+                </div>
               </div>
             }
           </div>
@@ -265,6 +282,216 @@
             </button>
           </form>
         </div>
+      </div>
+
+      <!-- Officer Field Inspection, Evidence, GPT Vision & Resolution Report -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-lg font-bold text-[#0f2942]">Field Inspection &amp; Work Resolution</h2>
+            <p class="text-xs text-slate-500">
+              Record optional GPS, capture BEFORE/AFTER photos, request advisory GPT Vision analysis, and submit for Admin verification.
+            </p>
+          </div>
+          @if (resolutionReport(); as rep) {
+            <span class="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800">
+              Report Status: {{ rep.verificationStatus }}
+            </span>
+          }
+        </div>
+
+        <!-- Step A: Field Inspection & GPS -->
+        <form [formGroup]="inspectionForm" (ngSubmit)="saveFieldInspection()" class="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-[#0f2942]">1. Field Inspection &amp; GPS (Optional)</h3>
+            <button
+              type="button"
+              (click)="captureOfficerGps()"
+              [disabled]="isCapturingGps()"
+              class="rounded-lg border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-60"
+            >
+              {{ isCapturingGps() ? 'Capturing GPS...' : 'Capture Current GPS' }}
+            </button>
+          </div>
+          @if (gpsMessage()) {
+            <p class="text-xs text-slate-700">{{ gpsMessage() }}</p>
+          }
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input type="text" formControlName="latitude" placeholder="Latitude" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" />
+            <input type="text" formControlName="longitude" placeholder="Longitude" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" />
+            <input type="text" formControlName="accuracyMeters" placeholder="Accuracy (m)" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" formControlName="address" placeholder="Field address / landmark" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" />
+            <input type="text" formControlName="manualCorrectionNote" placeholder="Manual location correction note (optional)" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" />
+          </div>
+          <button
+            type="submit"
+            [disabled]="isSavingInspection()"
+            class="rounded-lg bg-[#0f2942] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#163a5c] disabled:opacity-60"
+          >
+            {{ isSavingInspection() ? 'Saving...' : 'Save Field Inspection' }}
+          </button>
+        </form>
+
+        <!-- Step B: BEFORE Photo Capture & GPT Vision -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-slate-200 p-4 space-y-3">
+            <h3 class="text-sm font-bold text-[#0f2942]">2. Before-Work Photographs (BEFORE)</h3>
+            <div class="flex flex-wrap gap-2">
+              <label class="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                Take Before Photo
+                <input type="file" accept="image/*" capture="environment" class="hidden" (change)="onEvidenceSelected('BEFORE', $event)" />
+              </label>
+              <label class="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                Upload from Gallery
+                <input type="file" accept="image/*,application/pdf" multiple class="hidden" (change)="onEvidenceSelected('BEFORE', $event)" />
+              </label>
+            </div>
+            @if (isUploadingBefore()) {
+              <p class="text-xs text-teal-700">Uploading BEFORE evidence...</p>
+            }
+            @if (resolutionReport()?.beforeEvidence?.length) {
+              <div class="grid grid-cols-2 gap-2">
+                @for (item of resolutionReport()!.beforeEvidence; track item.filename) {
+                  <div class="rounded-lg border border-slate-200 p-2 text-xs space-y-1">
+                    @if (previewUrls()[item.filename]; as url) {
+                      <img [src]="url" [alt]="item.originalName" class="h-24 w-full rounded object-cover" />
+                    }
+                    <p class="truncate font-medium">{{ item.originalName }}</p>
+                    <button type="button" (click)="removeEvidence('BEFORE', item.filename)" class="text-[11px] font-semibold text-red-600 hover:underline">
+                      Remove
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="rounded-xl border border-slate-200 p-4 space-y-3">
+            <h3 class="text-sm font-bold text-[#0f2942]">3. After-Work Photographs (AFTER)</h3>
+            <div class="flex flex-wrap gap-2">
+              <label class="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                Take After Photo
+                <input type="file" accept="image/*" capture="environment" class="hidden" (change)="onEvidenceSelected('AFTER', $event)" />
+              </label>
+              <label class="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                Upload from Gallery
+                <input type="file" accept="image/*,application/pdf" multiple class="hidden" (change)="onEvidenceSelected('AFTER', $event)" />
+              </label>
+            </div>
+            @if (isUploadingAfter()) {
+              <p class="text-xs text-teal-700">Uploading AFTER evidence...</p>
+            }
+            @if (resolutionReport()?.afterEvidence?.length) {
+              <div class="grid grid-cols-2 gap-2">
+                @for (item of resolutionReport()!.afterEvidence; track item.filename) {
+                  <div class="rounded-lg border border-slate-200 p-2 text-xs space-y-1">
+                    @if (previewUrls()[item.filename]; as url) {
+                      <img [src]="url" [alt]="item.originalName" class="h-24 w-full rounded object-cover" />
+                    }
+                    <p class="truncate font-medium">{{ item.originalName }}</p>
+                    <button type="button" (click)="removeEvidence('AFTER', item.filename)" class="text-[11px] font-semibold text-red-600 hover:underline">
+                      Remove
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Step C: GPT Visual & Comparison AI Panels -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-[#0f2942]">4. GPT Vision Visual Analysis</h3>
+              <button
+                type="button"
+                (click)="runAiVisualAnalysis()"
+                [disabled]="isAnalyzingVisual()"
+                class="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+              >
+                {{ isAnalyzingVisual() ? 'Analyzing...' : 'Request AI Visual Analysis' }}
+              </button>
+            </div>
+            @if (resolutionReport()?.aiVisualAnalysis; as vis) {
+              <div class="text-xs space-y-1.5 pt-2">
+                <p><strong class="text-slate-800">Summary:</strong> {{ vis.visual_summary }}</p>
+                <p><strong class="text-slate-800">Quality:</strong> {{ vis.evidence_quality }} ({{ vis.confidence | percent: '1.0-0' }})</p>
+                <p><strong class="text-slate-800">Possible Cause:</strong> {{ vis.possible_cause }}</p>
+                <p class="text-amber-800"><strong>Limitations:</strong> {{ vis.limitations }}</p>
+              </div>
+            }
+          </div>
+
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-[#0f2942]">5. GPT Before &amp; After Comparison</h3>
+              <button
+                type="button"
+                (click)="runBeforeAfterComparison()"
+                [disabled]="isComparing()"
+                class="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+              >
+                {{ isComparing() ? 'Comparing...' : 'Compare Before & After' }}
+              </button>
+            </div>
+            @if (resolutionReport()?.aiComparisonResult; as cmp) {
+              <div class="text-xs space-y-1.5 pt-2">
+                <p><strong class="text-slate-800">Assessment:</strong> {{ cmp.apparent_improvement }}</p>
+                <p><strong class="text-slate-800">Sufficiency:</strong> {{ cmp.evidence_sufficiency }} ({{ cmp.confidence | percent: '1.0-0' }})</p>
+                <p class="text-amber-800"><strong>Limitations:</strong> {{ cmp.limitations }}</p>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Step D: Work Execution & Final Resolution Report -->
+        <form [formGroup]="workForm" (ngSubmit)="submitResolutionReport()" class="rounded-xl border border-slate-200 p-4 space-y-3">
+          <h3 class="text-sm font-bold text-[#0f2942]">6. Work Execution &amp; Final Resolution Report</h3>
+          <textarea
+            rows="3"
+            formControlName="workDescription"
+            placeholder="Work performed (required, min 10 characters)"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+          ></textarea>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" formControlName="materialsUsed" placeholder="Materials used (optional)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
+            <input type="text" formControlName="actionsTaken" placeholder="Actions taken (optional)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" formControlName="remainingIssues" placeholder="Remaining issues (optional)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
+            <input type="text" formControlName="officerRemarks" placeholder="Officer remarks (required)" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs" />
+          </div>
+          <input
+            type="text"
+            formControlName="photoExceptionReason"
+            placeholder="Photo exception reason (required only if submitting without photos)"
+            class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+          />
+          <label class="inline-flex items-center gap-2 text-xs text-slate-700">
+            <input type="checkbox" formControlName="followUpRequired" />
+            Follow-up inspection required
+          </label>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <button
+              type="button"
+              (click)="saveWorkProgress()"
+              [disabled]="isSavingWork()"
+              class="rounded-lg border border-[#0f2942] bg-white px-4 py-2 text-xs font-semibold text-[#0f2942] hover:bg-slate-50 disabled:opacity-60"
+            >
+              {{ isSavingWork() ? 'Saving...' : 'Save Work Progress' }}
+            </button>
+            <button
+              type="submit"
+              [disabled]="isSubmittingReport()"
+              class="rounded-lg bg-[#0f2942] px-4 py-2 text-xs font-semibold text-white hover:bg-[#163a5c] disabled:opacity-60"
+            >
+              {{ isSubmittingReport() ? 'Submitting...' : 'Submit Resolution Report for Admin Verification' }}
+            </button>
+          </div>
+        </form>
       </div>
     }
   }

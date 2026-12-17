@@ -4,7 +4,11 @@ import { guestGuard } from './core/guards/guest.guard';
 import { roleGuard } from './core/guards/role.guard';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'auth/login' },
+  {
+    path: '',
+    loadChildren: () =>
+      import('./features/public/public.routes').then((m) => m.PUBLIC_ROUTES),
+  },
   {
     path: 'auth/login',
     canActivate: [guestGuard],
@@ -43,5 +47,5 @@ export const routes: Routes = [
     loadChildren: () =>
       import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
   },
-  { path: '**', redirectTo: 'auth/login' },
+  { path: '**', redirectTo: '' },
 ];

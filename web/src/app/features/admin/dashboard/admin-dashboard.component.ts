@@ -1,8 +1,9 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
+import { RealtimeService } from '../../../core/services/realtime.service';
 import { StatusBadgeComponent } from '../../citizen/components/status-badge.component';
 import type {
   AdminUserItem,
@@ -18,8 +19,10 @@ import { AdminService } from '../services/admin.service';
   imports: [RouterLink, DatePipe, StatusBadgeComponent],
   templateUrl: './admin-dashboard.component.html',
 })
-export class AdminDashboardComponent implements OnInit {
+export class AdminDashboardComponent implements OnInit, OnDestroy {
   private readonly adminService = inject(AdminService);
+  private readonly realtimeService = inject(RealtimeService);
+  private realtimeSub?: Subscription;
 
   readonly complaints = signal<ComplaintItem[]>([]);
   readonly users = signal<AdminUserItem[]>([]);
@@ -50,8 +53,12 @@ export class AdminDashboardComponent implements OnInit {
     () => this.users().filter((u) => u.role === 'citizen').length,
   );
   readonly totalOfficers = computed(
-    () => this.users().filter((u) => u.role === 'officer').length,
+    () => this.analytics()?.usersByRole?.['officer'] ?? this.users().filter((u) => u.role === 'officer').length,
   );
+  readonly totalAdmins = computed(
+    () => this.analytics()?.usersByRole?.['admin'] ?? this.users().filter((u) => u.role === 'admin').length,
+  );
+  readonly officerWorkload = computed(() => this.analytics()?.officerWorkload ?? []);
 
   readonly departmentDistribution = computed(() => {
     const byDept = this.analytics()?.byDepartment ?? {};
@@ -70,6 +77,14 @@ export class AdminDashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadDashboard();
+    this.realtimeService.connect();
+    this.realtimeSub = this.realtimeService.events$.subscribe(() => {
+      this.loadDashboard();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.realtimeSub?.unsubscribe();
   }
 
   loadDashboard(): void {

@@ -33,9 +33,15 @@ export class StatusBadgeComponent {
     }
 
     switch (val) {
+      case 'Verified Completed':
       case 'Resolved':
       case 'Closed':
         return `${base} bg-emerald-50 text-emerald-800 border-emerald-200`;
+      case 'Pending Admin Verification':
+      case 'Work Reported Completed':
+        return `${base} bg-amber-50 text-amber-800 border-amber-200`;
+      case 'Reopened':
+        return `${base} bg-rose-50 text-rose-800 border-rose-200`;
       case 'In Progress':
       case 'Assigned':
         return `${base} bg-teal-50 text-teal-800 border-teal-200`;

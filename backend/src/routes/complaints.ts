@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { Router } from 'express';
 import { ObjectId, type Filter } from 'mongodb';
 import { getDatabase } from '../config/database.js';
@@ -6,16 +8,18 @@ import type { Env } from '../config/env.js';
 import { getCollections } from '../db/collections.js';
 import type { AuthenticatedUser } from '../middlewares/auth.js';
 import { requireAuth, requireRole } from '../middlewares/auth.js';
-import { uploadAttachment } from '../middlewares/upload.js';
+import { uploadAttachment, validateUploadedFileContent } from '../middlewares/upload.js';
 import {
   assignComplaintSchema,
   createComplaintSchema,
   updateComplaintSchema,
   type ComplaintDocument,
 } from '../models/schemas.js';
+import { createResolutionRouter } from './resolution.js';
 import { analyzeComplaintWithAi, normalizeAiUrgency } from '../services/aiClient.js';
 import { recordAuditLog } from '../services/auditService.js';
 import { createNotification } from '../services/notificationService.js';
+import { emitComplaintEvent } from '../services/realtimeService.js';
 import { AppError, asyncHandler } from '../utils/errors.js';
 
 function generateReferenceId(): string {
@@ -58,6 +62,7 @@ function serializeComplaint(c: ComplaintDocument) {
     assignedOfficerId: c.assignedOfficerId?.toHexString() ?? null,
     aiAnalysisId: c.aiAnalysisId?.toHexString() ?? null,
     address: c.address ?? null,
+    locationDetails: c.locationDetails ?? null,
     location: c.location ?? null,
     attachments: c.attachments,
     createdAt: c.createdAt,
@@ -68,6 +73,8 @@ function serializeComplaint(c: ComplaintDocument) {
 export function createComplaintsRouter(env: Env): Router {
   const router = Router();
   const auth = requireAuth(env);
+
+  router.use('/', createResolutionRouter(env));
 
   router.post(
     '/',
@@ -98,6 +105,7 @@ export function createComplaintsRouter(env: Env): Router {
         urgency: input.urgency ?? 'Medium',
         status: 'Submitted',
         ...(input.address ? { address: input.address } : {}),
+        ...(input.locationDetails ? { locationDetails: input.locationDetails } : {}),
         ...(input.location ? { location: input.location } : {}),
         attachments: [],
         createdAt: now,
@@ -196,6 +204,29 @@ export function createComplaintsRouter(env: Env): Router {
         resourceType: 'complaint',
         resourceId: complaintId.toHexString(),
         metadata: { referenceId },
+      });
+
+      emitComplaintEvent('complaint:created', {
+        complaintId: complaintId.toHexString(),
+        referenceId,
+        citizenId: req.user!.id,
+        department: doc.department,
+        status: doc.status,
+      });
+      if (aiAnalysisId) {
+        emitComplaintEvent('complaint:ai_updated', {
+          complaintId: complaintId.toHexString(),
+          referenceId,
+          citizenId: req.user!.id,
+          department: doc.department,
+          status: doc.status,
+        });
+      }
+      emitComplaintEvent('notification:new', {
+        complaintId: complaintId.toHexString(),
+        referenceId,
+        citizenId: req.user!.id,
+        department: doc.department,
       });
 
       res.status(201).json({
@@ -394,6 +425,22 @@ export function createComplaintsRouter(env: Env): Router {
       });
 
       const updated = await complaints.findOne({ _id: complaintId });
+      emitComplaintEvent('complaint:status_updated', {
+        complaintId: rawId,
+        referenceId: updated!.referenceId,
+        citizenId: updated!.citizenId.toHexString(),
+        department: updated!.department,
+        assignedOfficerId: updated!.assignedOfficerId?.toHexString(),
+        status: updated!.status,
+      });
+      if (input.status) {
+        emitComplaintEvent('notification:new', {
+          complaintId: rawId,
+          referenceId: updated!.referenceId,
+          citizenId: updated!.citizenId.toHexString(),
+          department: updated!.department,
+        });
+      }
       res.json({
         success: true,
         data: serializeComplaint(updated!),
@@ -484,6 +531,21 @@ export function createComplaintsRouter(env: Env): Router {
         metadata: { officerId: input.officerId, department: targetDepartment },
       });
 
+      emitComplaintEvent('complaint:assigned', {
+        complaintId: rawId,
+        referenceId: complaint.referenceId,
+        citizenId: complaint.citizenId.toHexString(),
+        department: targetDepartment,
+        assignedOfficerId: input.officerId,
+        status: 'Assigned',
+      });
+      emitComplaintEvent('notification:new', {
+        complaintId: rawId,
+        referenceId: complaint.referenceId,
+        assignedOfficerId: input.officerId,
+        department: targetDepartment,
+      });
+
       res.json({
         success: true,
         data: {
@@ -520,6 +582,10 @@ export function createComplaintsRouter(env: Env): Router {
 
       assertComplaintAccess(complaint, req.user!);
 
+      for (const file of files) {
+        validateUploadedFileContent(file.path, file.mimetype);
+      }
+
       const now = new Date();
       const newAttachments = files.map((file) => ({
         filename: file.filename,
@@ -544,6 +610,45 @@ export function createComplaintsRouter(env: Env): Router {
           attachments: newAttachments,
         },
       });
+    }),
+  );
+
+  router.get(
+    '/:id/attachments/:filename',
+    auth,
+    asyncHandler(async (req, res) => {
+      const rawId = String(req.params.id);
+      if (!ObjectId.isValid(rawId)) {
+        throw new AppError(400, 'Invalid complaint ID');
+      }
+      const safeFilename = path.basename(String(req.params.filename));
+      const { complaints, complaintResolutionReports } = getCollections(getDatabase());
+      const complaint = await complaints.findOne({ _id: new ObjectId(rawId) });
+      if (!complaint) {
+        throw new AppError(404, 'Complaint not found');
+      }
+
+      assertComplaintAccess(complaint, req.user!);
+
+      let matched: { filename: string; mimeType: string } | undefined =
+        complaint.attachments.find((a) => a.filename === safeFilename);
+      if (!matched) {
+        const report = await complaintResolutionReports.findOne({ complaintId: complaint._id! });
+        matched =
+          report?.beforeEvidence.find((a) => a.filename === safeFilename) ??
+          report?.afterEvidence.find((a) => a.filename === safeFilename);
+      }
+      if (!matched) {
+        throw new AppError(404, 'Attachment not found');
+      }
+
+      const filePath = path.resolve(__dirname, '../../uploads', safeFilename);
+      if (!existsSync(filePath)) {
+        throw new AppError(404, 'Attachment file missing on server');
+      }
+
+      res.type(matched.mimeType);
+      res.sendFile(filePath);
     }),
   );
 

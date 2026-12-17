@@ -13,11 +13,29 @@ export {
   URGENCY_LEVELS,
 } from '../../citizen/models/citizen.models';
 
+export interface OfficerWorkloadItem {
+  id: string;
+  name: string;
+  email: string;
+  department: string | null;
+  assigned: number;
+  pending: number;
+  inProgress: number;
+  resolved: number;
+}
+
 export interface AnalyticsOverview {
   totalComplaints: number;
   byStatus: Record<string, number>;
   byUrgency: Record<string, number>;
   byDepartment: Record<string, number>;
+  usersByRole?: {
+    citizen: number;
+    officer: number;
+    admin: number;
+    total: number;
+  };
+  officerWorkload?: OfficerWorkloadItem[];
 }
 
 export interface UpdateComplaintPayload {

@@ -1,0 +1,49 @@
+{
+  "counts": {
+    "civicdex_adapted_raw": 660,
+    "civicdex_after_intent_filter": 536,
+    "civicdex_removed_non_grievance": 124,
+    "removed_intents_breakdown": {
+      "status_query": 68,
+      "information_request": 28,
+      "document_help": 7,
+      "application_help": 21
+    },
+    "janasetu_200_retained": 200,
+    "combined_all_total": 736,
+    "combined_unknown_department": 53,
+    "combined_6dept_total": 683
+  },
+  "department_distribution_all": {
+    "Sanitation": 198,
+    "Electricity": 159,
+    "Roads": 112,
+    "Water": 117,
+    "Health": 72,
+    "unknown": 53,
+    "Police": 25
+  },
+  "language_distribution_6dept": {
+    "ta": 400,
+    "ta-en": 126,
+    "en": 157
+  },
+  "urgency_distribution_6dept": {
+    "MEDIUM": 253,
+    "HIGH": 357,
+    "LOW": 31,
+    "CRITICAL": 42
+  },
+  "duplicate_analysis": {
+    "exact_normalized_duplicates_grouped": 9,
+    "near_duplicate_merges_jaccard_080": 42,
+    "multi_record_duplicate_groups": 43,
+    "records_in_duplicate_groups": 99
+  },
+  "splits_6dept": {
+    "train": 475,
+    "validation": 104,
+    "test": 104,
+    "group_leakage_detected": false
+  }
+}

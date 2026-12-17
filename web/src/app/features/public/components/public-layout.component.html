@@ -1,0 +1,100 @@
+<div class="min-h-screen flex flex-col bg-white text-slate-900">
+  <!-- Sticky Public Navbar -->
+  <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <a routerLink="/" class="flex items-center gap-2.5">
+        <span class="h-9 w-9 rounded-lg bg-[#0f2942] text-white flex items-center justify-center font-bold text-sm">
+          JS
+        </span>
+        <div>
+          <span class="block text-base font-bold tracking-tight text-[#0f2942]">{{ appName }}</span>
+          <span class="hidden sm:block text-[11px] text-teal-700 font-medium">Citizen Grievance Intelligence</span>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600" aria-label="Public navigation">
+        @for (link of navLinks(); track link.path) {
+          <a
+            [routerLink]="link.path"
+            routerLinkActive="text-[#0f2942] font-semibold"
+            [routerLinkActiveOptions]="{ exact: link.path === '/' }"
+            class="hover:text-[#0f2942] transition"
+          >
+            {{ link.label }}
+          </a>
+        }
+      </nav>
+
+      <div class="hidden md:flex items-center gap-2.5">
+        <button
+          type="button"
+          (click)="language.toggle()"
+          class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+        >
+          {{ language.lang() === 'en' ? 'தமிழ்' : 'EN' }}
+        </button>
+        <a
+          routerLink="/auth/login"
+          class="rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+        >
+          {{ language.dict()['signIn'] }}
+        </a>
+        <a
+          routerLink="/auth/register"
+          class="rounded-lg bg-[#0f2942] px-4 py-2 text-sm font-semibold text-white hover:bg-[#163a5c] transition"
+        >
+          {{ language.dict()['registerCitizen'] }}
+        </a>
+      </div>
+
+      <button
+        type="button"
+        (click)="toggleMobileMenu()"
+        aria-label="Toggle menu"
+        class="md:hidden rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
+      >
+        {{ mobileMenuOpen() ? 'Close' : 'Menu' }}
+      </button>
+    </div>
+
+    @if (mobileMenuOpen()) {
+      <div class="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-2">
+        @for (link of navLinks(); track link.path) {
+          <a
+            [routerLink]="link.path"
+            (click)="closeMobileMenu()"
+            class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            {{ link.label }}
+          </a>
+        }
+        <div class="pt-2 border-t border-slate-100 flex gap-2">
+          <a routerLink="/auth/login" (click)="closeMobileMenu()" class="flex-1 text-center rounded-lg border border-slate-300 py-2 text-sm font-semibold text-slate-700">
+            Sign In
+          </a>
+          <a routerLink="/auth/register" (click)="closeMobileMenu()" class="flex-1 text-center rounded-lg bg-[#0f2942] py-2 text-sm font-semibold text-white">
+            Register
+          </a>
+        </div>
+      </div>
+    }
+  </header>
+
+  <main class="flex-1">
+    <router-outlet />
+  </main>
+
+  <footer class="border-t border-slate-200 bg-slate-50">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+      <div>
+        <span class="font-semibold text-[#0f2942]">{{ appName }}</span> — {{ tagline }}
+      </div>
+      <div class="flex items-center gap-4">
+        <a routerLink="/about" class="hover:text-slate-800">About</a>
+        <a routerLink="/features" class="hover:text-slate-800">Features</a>
+        <a routerLink="/how-it-works" class="hover:text-slate-800">How It Works</a>
+        <a routerLink="/contact" class="hover:text-slate-800">Contact</a>
+      </div>
+    </div>
+  </footer>
+</div>

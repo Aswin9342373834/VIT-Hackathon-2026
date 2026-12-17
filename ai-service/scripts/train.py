@@ -14,12 +14,14 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.ml.pipeline import build_classifier_pipeline  # noqa: E402
+from app.services.language import normalize_complaint_text  # noqa: E402
+from app.services.translator import get_translator  # noqa: E402
 
 DATA_CSV = AI_SERVICE_ROOT / "data" / "complaints.csv"
 ARTIFACTS_DIR = AI_SERVICE_ROOT / "artifacts"
 BUNDLE_PATH = ARTIFACTS_DIR / "triage_bundle.pkl"
 META_PATH = ARTIFACTS_DIR / "model_metadata.json"
-MODEL_VERSION = "baseline-tfidf-logreg-v1.0.0"
+MODEL_VERSION = "multilingual-tfidf-logreg-v2.0.0"
 
 
 def load_dataset() -> list[dict[str, str]]:
@@ -61,11 +63,20 @@ def split_train_test(
     return train_rows, test_rows
 
 
+def build_feature_text(row: dict[str, str]) -> str:
+    raw = normalize_complaint_text(row.get("original_complaint") or row["complaint_text"])
+    lang = row.get("language") or "en"
+    if lang == "en":
+        return raw
+    bridged, _ = get_translator().bridge_to_english(raw, lang)
+    return f"{raw} {bridged}".strip()
+
+
 def main() -> None:
     rows = load_dataset()
     train_rows, test_rows = split_train_test(rows)
 
-    train_texts = [r["complaint_text"] for r in train_rows]
+    train_texts = [build_feature_text(r) for r in train_rows]
     train_cats = [r["category"] for r in train_rows]
     train_urg = [r["urgency"] for r in train_rows]
 
@@ -88,7 +99,7 @@ def main() -> None:
 
     meta = {
         "model_version": MODEL_VERSION,
-        "algorithm": "Pure-Python TF-IDF (word 1-2 ngrams + char_wb 3-5 ngrams) + Multinomial Logistic Regression (balanced)",
+        "algorithm": "Multilingual Normalized + Cross-Lingual Bridged TF-IDF (word 1-2 + char_wb 3-5) + Multinomial Logistic Regression",
         "total_records": len(rows),
         "train_records": len(train_rows),
         "test_records": len(test_rows),

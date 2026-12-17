@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/config/app_config.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/theme/app_theme.dart';
+import 'settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -93,9 +94,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 12),
         Card(
           child: ListTile(
-            title: const Text('Environment API URL'),
+            title: const Text('App Settings & Session'),
             subtitle: const Text(AppConfig.apiBaseUrl),
-            leading: const Icon(Icons.settings_ethernet, color: AppTheme.teal),
+            leading: const Icon(Icons.settings_outlined, color: AppTheme.teal),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              );
+            },
           ),
         ),
         const SizedBox(height: 12),

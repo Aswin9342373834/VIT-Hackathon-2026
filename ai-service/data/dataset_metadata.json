@@ -1,26 +1,29 @@
 {
   "dataset_type": "synthetic",
   "seed": 2026,
-  "total_records": 200,
-  "category_distribution": {
-    "Water": 40,
-    "Roads": 35,
-    "Electricity": 35,
-    "Sanitation": 35,
-    "Health": 30,
-    "Police": 25
-  },
-  "urgency_distribution": {
-    "CRITICAL": 42,
-    "HIGH": 74,
-    "MEDIUM": 58,
-    "LOW": 26
+  "total_records": 1200,
+  "department_distribution": {
+    "Water": 200,
+    "Roads": 200,
+    "Electricity": 200,
+    "Sanitation": 200,
+    "Health": 200,
+    "Police": 200
   },
   "language_distribution": {
-    "en": 120,
-    "ta-en": 49,
-    "ta": 31
+    "en": 240,
+    "ta": 240,
+    "ta-en": 240,
+    "hi": 240,
+    "te": 240
   },
-  "unique_duplicate_groups": 193,
-  "privacy_notice": "100% synthetic data; contains no real citizen personal information."
+  "urgency_distribution": {
+    "CRITICAL": 440,
+    "HIGH": 280,
+    "MEDIUM": 240,
+    "LOW": 240
+  },
+  "duplicate_groups": 150,
+  "duplicate_records": 300,
+  "pii_present": false
 }

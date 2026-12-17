@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type { ApiResponse } from '../../../core/models/auth.models';
 import { ApiService } from '../../../core/services/api.service';
+import type { ComplaintResolutionReport } from '../../citizen/models/citizen.models';
 import type {
   AdminUserItem,
   AnalyticsOverview,
@@ -78,6 +79,90 @@ export class AdminService {
     return this.api
       .patch<ComplaintItem>(`/complaints/${encodeURIComponent(id)}`, payload)
       .pipe(map((res) => res.data));
+  }
+
+  getResolutionReport(id: string): Observable<ComplaintResolutionReport | null> {
+    return this.api
+      .get<ComplaintResolutionReport | null>(`/complaints/${encodeURIComponent(id)}/resolution-report`)
+      .pipe(map((res) => res.data));
+  }
+
+  getResolutionReportsDashboard(): Observable<{
+    counts: {
+      awaitingVerification: number;
+      approvedResolutions: number;
+      rejectedResolutions: number;
+      additionalEvidenceRequested: number;
+      reopenedComplaints: number;
+    };
+    reports: Array<{
+      id: string;
+      complaintId: string;
+      referenceId: string;
+      title: string;
+      department: string;
+      complaintStatus: string;
+      officerId: string;
+      officerName: string;
+      verificationStatus: string;
+      beforeCount: number;
+      afterCount: number;
+      apparentImprovement: string | null;
+      submittedAt: string;
+    }>;
+  }> {
+    return this.api
+      .get<{
+        counts: {
+          awaitingVerification: number;
+          approvedResolutions: number;
+          rejectedResolutions: number;
+          additionalEvidenceRequested: number;
+          reopenedComplaints: number;
+        };
+        reports: Array<{
+          id: string;
+          complaintId: string;
+          referenceId: string;
+          title: string;
+          department: string;
+          complaintStatus: string;
+          officerId: string;
+          officerName: string;
+          verificationStatus: string;
+          beforeCount: number;
+          afterCount: number;
+          apparentImprovement: string | null;
+          submittedAt: string;
+        }>;
+      }>('/complaints/resolution-reports')
+      .pipe(map((res) => res.data));
+  }
+
+  verifyResolution(
+    id: string,
+    payload: {
+      action:
+        | 'VERIFY_COMPLETION'
+        | 'REQUEST_ADDITIONAL_EVIDENCE'
+        | 'REJECT_REPORT'
+        | 'REOPEN_COMPLAINT';
+      reason: string;
+    },
+  ): Observable<ComplaintResolutionReport> {
+    return this.api
+      .post<ComplaintResolutionReport>(
+        `/complaints/${encodeURIComponent(id)}/admin-verification`,
+        payload,
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  fetchAttachmentBlob(id: string, filename: string): Observable<Blob> {
+    return this.http.get(
+      `${this.baseUrl}/complaints/${encodeURIComponent(id)}/attachments/${encodeURIComponent(filename)}`,
+      { responseType: 'blob' },
+    );
   }
 
   assignComplaint(id: string, payload: AssignComplaintPayload): Observable<AssignComplaintResponse> {

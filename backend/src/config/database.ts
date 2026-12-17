@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import { Db, MongoClient, ServerApiVersion } from 'mongodb';
 
 let client: MongoClient | null = null;
@@ -24,26 +25,44 @@ export async function connectToDatabase(uri: string, dbName: string): Promise<Db
   }
 
   connectPromise = (async () => {
-    const nextClient = new MongoClient(uri, {
-      serverApi: {
-        version: ServerApiVersion.v1,
-        strict: false,
-        deprecationErrors: true,
-      },
-      maxPoolSize: 10,
-      serverSelectionTimeoutMS: 5000,
-      connectTimeoutMS: 5000,
-    });
+    const attemptConnect = async (): Promise<Db> => {
+      const nextClient = new MongoClient(uri, {
+        serverApi: {
+          version: ServerApiVersion.v1,
+          strict: false,
+          deprecationErrors: true,
+        },
+        maxPoolSize: 10,
+        serverSelectionTimeoutMS: 5000,
+        connectTimeoutMS: 5000,
+      });
+
+      try {
+        await nextClient.connect();
+        const db = nextClient.db(dbName);
+        await db.command({ ping: 1 });
+        client = nextClient;
+        database = db;
+        return db;
+      } catch (error) {
+        await nextClient.close().catch(() => undefined);
+        throw error;
+      }
+    };
 
     try {
-      await nextClient.connect();
-      const db = nextClient.db(dbName);
-      await db.command({ ping: 1 });
-      client = nextClient;
-      database = db;
-      return db;
+      try {
+        return await attemptConnect();
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : '';
+        if (msg.includes('querySrv ECONNREFUSED')) {
+          // Windows IPv6 link-local DNS (fe80::1) can refuse Node c-ares SRV lookups
+          dns.setServers(['8.8.8.8', '1.1.1.1']);
+          return await attemptConnect();
+        }
+        throw error;
+      }
     } catch (error) {
-      await nextClient.close().catch(() => undefined);
       client = null;
       database = null;
       throw new Error(sanitizeMongoError(error));

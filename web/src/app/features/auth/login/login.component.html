@@ -48,10 +48,49 @@
     <!-- Right Login Form Card -->
     <div class="lg:col-span-6 p-8 sm:p-10 flex flex-col justify-center bg-white">
       <div class="w-full max-w-md mx-auto">
+        <a routerLink="/" class="inline-block mb-4 text-xs font-semibold text-teal-700 hover:underline">
+          ← Back to Home
+        </a>
         <h2 class="text-2xl font-bold text-[#0f2942]">Sign in to your account</h2>
         <p class="mt-1.5 text-sm text-slate-600">
-          Access your Citizen, Department Officer, or Administrator portal.
+          Select your portal role to continue. Backend JWT verification enforces actual permissions.
         </p>
+
+        <!-- Role Selection Cards (UI choice only; backend JWT verifies real role) -->
+        <div class="mt-5 grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Select portal role">
+          @for (card of roleCards; track card.role) {
+            <button
+              type="button"
+              (click)="selectRole(card.role)"
+              [attr.aria-pressed]="selectedRole() === card.role"
+              [class]="
+                selectedRole() === card.role
+                  ? 'rounded-xl border-2 border-[#0f2942] bg-teal-50/70 p-3 text-left shadow-sm transition'
+                  : 'rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-slate-300 hover:bg-slate-50 transition'
+              "
+            >
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold text-[#0f2942]">{{ card.title }}</span>
+                <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                  {{ card.badge }}
+                </span>
+              </div>
+              <p class="mt-1 text-[11px] leading-snug text-slate-600 line-clamp-2">
+                {{ card.description }}
+              </p>
+            </button>
+          }
+        </div>
+
+        @if (selectedRole() === 'officer') {
+          <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50/80 px-3.5 py-2.5 text-xs text-blue-900">
+            Officer accounts are provisioned by your Platform Administrator. If your account is not yet active, contact your Administrator.
+          </div>
+        } @else if (selectedRole() === 'admin') {
+          <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
+            Administrator access uses secure provisioning only. Public admin registration is disabled.
+          </div>
+        }
 
         @if (sessionNotice()) {
           <div role="alert" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -152,12 +191,18 @@
           </button>
         </form>
 
-        <div class="mt-6 border-t border-slate-200 pt-5 text-center text-sm text-slate-600">
-          New citizen user?
-          <a routerLink="/auth/register" class="font-semibold text-teal-700 hover:text-teal-800 hover:underline">
-            Create a Citizen Account
-          </a>
-        </div>
+        @if (selectedRole() === 'citizen') {
+          <div class="mt-6 border-t border-slate-200 pt-5 text-center text-sm text-slate-600">
+            New citizen user?
+            <a routerLink="/auth/register" class="font-semibold text-teal-700 hover:text-teal-800 hover:underline">
+              Create a Citizen Account
+            </a>
+          </div>
+        } @else {
+          <div class="mt-6 border-t border-slate-200 pt-5 text-center text-xs text-slate-500">
+            Public registration is restricted to Citizen accounts.
+          </div>
+        }
       </div>
     </div>
   </div>

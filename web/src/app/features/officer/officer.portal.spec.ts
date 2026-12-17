@@ -167,6 +167,10 @@ describe('Officer Portal Components', () => {
       success: true,
       data: detailPayload,
     });
+    httpMock.expectOne(`${environment.apiBaseUrl}/complaints/c1/resolution-report`).flush({
+      success: true,
+      data: null,
+    });
 
     comp.applyAiSuggestions();
     expect(comp.updateForm.getRawValue().urgency).toBe('High');
@@ -182,6 +186,10 @@ describe('Officer Portal Components', () => {
     httpMock.expectOne(`${environment.apiBaseUrl}/complaints/c1`).flush({
       success: true,
       data: detailPayload,
+    });
+    httpMock.expectOne(`${environment.apiBaseUrl}/complaints/c1/resolution-report`).flush({
+      success: true,
+      data: null,
     });
 
     expect(comp.actionSuccess()).toContain('updated');

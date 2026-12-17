@@ -14,8 +14,10 @@ from app.schemas.triage import (
     TriageAnalyzeRequest,
     TriageAnalyzeResponse,
 )
+from app.services.language import detect_language, normalize_complaint_text
 from app.services.similarity import find_similar_complaints
 from app.services.summarizer import extractive_summarize
+from app.services.translator import get_translator
 
 AI_SERVICE_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_BUNDLE_PATH = AI_SERVICE_ROOT / "artifacts" / "triage_bundle.pkl"
@@ -54,7 +56,13 @@ class TriageService:
         urgency_model = bundle["urgency_model"]
         model_version = str(bundle.get("model_version", "unknown"))
 
-        dept_probs = dept_model.predict_proba([req.complaint_text])[0]
+        norm_text = normalize_complaint_text(req.complaint_text)
+        detected_lang = detect_language(norm_text)
+        bridged_text, _bridge_method = get_translator().bridge_to_english(norm_text, detected_lang)
+        translated_text = bridged_text if detected_lang != "en" else None
+        feature_text = f"{norm_text} {bridged_text}".strip() if detected_lang != "en" else norm_text
+
+        dept_probs = dept_model.predict_proba([feature_text])[0]
         dept_classes = list(dept_model.classes_)
         dept_ranked = sorted(
             zip(dept_classes, [float(p) for p in dept_probs]),
@@ -64,7 +72,7 @@ class TriageService:
         predicted_dept, dept_conf = dept_ranked[0]
         second_dept_conf = dept_ranked[1][1] if len(dept_ranked) > 1 else 0.0
 
-        urg_probs = urgency_model.predict_proba([req.complaint_text])[0]
+        urg_probs = urgency_model.predict_proba([feature_text])[0]
         urg_classes = list(urgency_model.classes_)
         urg_ranked = sorted(
             zip(urg_classes, [float(p) for p in urg_probs]),
@@ -73,15 +81,17 @@ class TriageService:
         )
         predicted_urgency, urg_conf = urg_ranked[0]
 
-        dept_explanation = explain_prediction(dept_model, req.complaint_text, predicted_dept)
-        urg_explanation = explain_prediction(urgency_model, req.complaint_text, predicted_urgency)
-        summary = extractive_summarize(req.complaint_text)
+        dept_explanation = explain_prediction(dept_model, feature_text, predicted_dept)
+        urg_explanation = explain_prediction(urgency_model, feature_text, predicted_urgency)
+        summary = extractive_summarize(norm_text)
 
         candidates = [
             {
                 "complaint_id": c.complaint_id,
                 "text": c.text,
                 "summary": c.summary or "",
+                "department": c.department or "",
+                "reference_id": c.reference_id or "",
             }
             for c in req.existing_complaints
         ]
@@ -119,6 +129,8 @@ class TriageService:
             predicted_urgency=predicted_urgency,
             urgency_confidence=round(urg_conf, 4),
             summary=summary,
+            detected_language=detected_lang,
+            translated_text=translated_text,
             similar_complaints=similar_matches,
             explanation=dept_explanation,
             urgency_explanation=urg_explanation,
