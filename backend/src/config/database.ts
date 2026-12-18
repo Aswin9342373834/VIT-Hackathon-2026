@@ -12,6 +12,39 @@ export interface DatabasePingResult {
   error?: string;
 }
 
+type MongoFailureCategory =
+  | 'dns'
+  | 'tls_handshake'
+  | 'authentication'
+  | 'timeout'
+  | 'server_selection';
+
+function extractSafeClusterHost(uri: string): string {
+  try {
+    const parsed = new URL(uri.replace(/^mongodb\+srv:\/\//i, 'https://').replace(/^mongodb:\/\//i, 'http://'));
+    return parsed.hostname || 'unknown-host';
+  } catch {
+    return 'unknown-host';
+  }
+}
+
+function classifyMongoFailure(message: string): MongoFailureCategory {
+  const lower = message.toLowerCase();
+  if (lower.includes('querysrv') || lower.includes('enotfound') || lower.includes('ebadname')) {
+    return 'dns';
+  }
+  if (lower.includes('tlsv1 alert internal') || lower.includes('ssl') || lower.includes('tls')) {
+    return 'tls_handshake';
+  }
+  if (lower.includes('auth') || lower.includes('bad auth') || lower.includes('authentication failed')) {
+    return 'authentication';
+  }
+  if (lower.includes('timed out') || lower.includes('etimedout')) {
+    return 'timeout';
+  }
+  return 'server_selection';
+}
+
 /**
  * Establishes and caches a MongoDB Atlas connection for the configured database.
  */
@@ -25,7 +58,21 @@ export async function connectToDatabase(uri: string, dbName: string): Promise<Db
   }
 
   connectPromise = (async () => {
+    const safeHost = extractSafeClusterHost(uri);
+    const isSrv = uri.startsWith('mongodb+srv://');
+
+    if (isSrv) {
+      try {
+        const records = await dns.promises.resolveSrv(`_mongodb._tcp.${safeHost}`);
+        console.log(`[MongoDB] DNS SRV resolved ${records.length} host(s) for ${safeHost}`);
+      } catch (srvErr) {
+        const srvMsg = sanitizeMongoError(srvErr);
+        console.warn(`[MongoDB] DNS SRV lookup warning for ${safeHost} (category=dns): ${srvMsg}`);
+      }
+    }
+
     const attemptConnect = async (): Promise<Db> => {
+      console.log(`[MongoDB] Connecting to ${safeHost} (db=${dbName})...`);
       const nextClient = new MongoClient(uri, {
         serverApi: {
           version: ServerApiVersion.v1,
@@ -33,8 +80,8 @@ export async function connectToDatabase(uri: string, dbName: string): Promise<Db
           deprecationErrors: true,
         },
         maxPoolSize: 10,
-        serverSelectionTimeoutMS: 5000,
-        connectTimeoutMS: 5000,
+        serverSelectionTimeoutMS: 10000,
+        connectTimeoutMS: 10000,
       });
 
       try {
@@ -43,6 +90,7 @@ export async function connectToDatabase(uri: string, dbName: string): Promise<Db
         await db.command({ ping: 1 });
         client = nextClient;
         database = db;
+        console.log(`[MongoDB] Connected and ping succeeded for ${safeHost} (db=${dbName})`);
         return db;
       } catch (error) {
         await nextClient.close().catch(() => undefined);
@@ -65,7 +113,15 @@ export async function connectToDatabase(uri: string, dbName: string): Promise<Db
     } catch (error) {
       client = null;
       database = null;
-      throw new Error(sanitizeMongoError(error));
+      const sanitized = sanitizeMongoError(error);
+      const category = classifyMongoFailure(sanitized);
+      console.error(`[MongoDB] Connection failed at stage=connect category=${category} host=${safeHost}: ${sanitized}`);
+      if (category === 'tls_handshake' && sanitized.toLowerCase().includes('tlsv1 alert internal')) {
+        console.error(
+          '[MongoDB] Diagnosis: Atlas rejected TLS handshake (SSL alert 80). Verify MongoDB Atlas Network Access IP allowlist permits this server outbound IP and cluster is active.',
+        );
+      }
+      throw new Error(sanitized);
     } finally {
       connectPromise = null;
     }
