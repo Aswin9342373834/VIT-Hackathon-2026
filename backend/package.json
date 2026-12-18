@@ -11,6 +11,8 @@
     "start": "node dist/server.js",
     "provision:admin": "tsx scripts/provisionAdmin.ts",
     "provision:officer": "tsx scripts/provisionOfficer.ts",
+    "provision:demo": "tsx scripts/provisionDemoAccounts.ts",
+    "cleanup:demo": "tsx scripts/cleanupDemoAccounts.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/api.test.ts"
   },

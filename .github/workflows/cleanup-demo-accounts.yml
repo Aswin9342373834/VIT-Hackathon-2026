@@ -1,0 +1,45 @@
+name: Cleanup Temporary Demo Accounts
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Cleanup action for demo accounts only (deactivate or delete)'
+        required: true
+        default: 'deactivate'
+        type: choice
+        options:
+          - deactivate
+          - delete
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup-demo-accounts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci --include=dev
+
+      - name: Cleanup controlled hackathon demo accounts
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          MONGODB_DB_NAME: ${{ secrets.MONGODB_DB_NAME }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          INTERNAL_SERVICE_TOKEN: ${{ secrets.INTERNAL_SERVICE_TOKEN }}
+          DEMO_CLEANUP_MODE: ${{ inputs.mode }}
+        run: npm run cleanup:demo

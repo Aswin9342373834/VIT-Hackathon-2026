@@ -10,6 +10,12 @@ import { setDatabaseForTesting } from '../src/config/database.js';
 import type { Env } from '../src/config/env.js';
 import { getCollections } from '../src/db/collections.js';
 import { provisionInitialAdmin } from '../src/services/adminProvisionService.js';
+import {
+  cleanupDemoAccounts,
+  DEMO_ADMIN_EMAIL,
+  DEMO_OFFICER_EMAIL,
+  provisionDemoAccounts,
+} from '../src/services/demoAccountsService.js';
 import { provisionInitialOfficer } from '../src/services/officerProvisionService.js';
 import { seedDefaultDepartments } from '../src/services/seedService.js';
 import { InMemoryDb } from './inMemoryDb.js';
@@ -766,5 +772,72 @@ describe('JANASETU AI Backend Phase 2 API', () => {
     });
     assert.equal(citizenReg.status, 201);
     assert.equal(citizenReg.body.data.user.role, 'citizen');
+  });
+
+  it('provisions temporary demo accounts, verifies login + /auth/me, and cleans up only demo accounts', async () => {
+    const db = testDb as unknown as Db;
+    const { users } = getCollections(db);
+
+    const citizenReg = await request(app).post('/api/v1/auth/register').send({
+      name: 'Keep Citizen',
+      email: 'keep.citizen@example.com',
+      password: 'Password123!',
+    });
+    assert.equal(citizenReg.status, 201);
+
+    const demoAdminPassword = 'DemoAdminPass!2026';
+    const demoOfficerPassword = 'DemoOfficerPass!2026';
+
+    const provisioned = await provisionDemoAccounts(db, {
+      adminPassword: demoAdminPassword,
+      officerPassword: demoOfficerPassword,
+    });
+    assert.equal(provisioned.admin.status, 'created');
+    assert.equal(provisioned.admin.email, DEMO_ADMIN_EMAIL);
+    assert.equal(provisioned.officer.status, 'created');
+    assert.equal(provisioned.officer.email, DEMO_OFFICER_EMAIL);
+
+    const adminLogin = await request(app).post('/api/v1/auth/login').send({
+      email: DEMO_ADMIN_EMAIL,
+      password: demoAdminPassword,
+    });
+    assert.equal(adminLogin.status, 200);
+    assert.equal(adminLogin.body.data.user.role, 'admin');
+    const adminMe = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${adminLogin.body.data.token}`);
+    assert.equal(adminMe.status, 200);
+    assert.equal(adminMe.body.data.role, 'admin');
+
+    const officerLogin = await request(app).post('/api/v1/auth/login').send({
+      email: DEMO_OFFICER_EMAIL,
+      password: demoOfficerPassword,
+    });
+    assert.equal(officerLogin.status, 200);
+    assert.equal(officerLogin.body.data.user.role, 'officer');
+    const officerMe = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${officerLogin.body.data.token}`);
+    assert.equal(officerMe.status, 200);
+    assert.equal(officerMe.body.data.role, 'officer');
+
+    const deactivated = await cleanupDemoAccounts(db, 'deactivate');
+    assert.equal(deactivated.affectedCount, 2);
+
+    const deactivatedLogin = await request(app).post('/api/v1/auth/login').send({
+      email: DEMO_ADMIN_EMAIL,
+      password: demoAdminPassword,
+    });
+    assert.equal(deactivatedLogin.status, 401);
+
+    const keptCitizen = await users.findOne({ email: 'keep.citizen@example.com' });
+    assert.ok(keptCitizen);
+    assert.equal(keptCitizen.isActive, true);
+
+    const deleted = await cleanupDemoAccounts(db, 'delete');
+    assert.equal(deleted.affectedCount, 2);
+    assert.equal(await users.findOne({ email: DEMO_ADMIN_EMAIL }), null);
+    assert.equal(await users.findOne({ email: DEMO_OFFICER_EMAIL }), null);
+    assert.ok(await users.findOne({ email: 'keep.citizen@example.com' }));
   });
 });
