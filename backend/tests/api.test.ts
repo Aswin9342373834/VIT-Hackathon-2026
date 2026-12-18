@@ -8,6 +8,9 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { setDatabaseForTesting } from '../src/config/database.js';
 import type { Env } from '../src/config/env.js';
+import { getCollections } from '../src/db/collections.js';
+import { provisionInitialAdmin } from '../src/services/adminProvisionService.js';
+import { provisionInitialOfficer } from '../src/services/officerProvisionService.js';
 import { seedDefaultDepartments } from '../src/services/seedService.js';
 import { InMemoryDb } from './inMemoryDb.js';
 
@@ -668,5 +671,100 @@ describe('JANASETU AI Backend Phase 2 API', () => {
       .get(`/api/v1/complaints/${complaintId}/attachments/${beforeFilename}`)
       .set('Authorization', `Bearer ${waterToken}`);
     assert.equal(fetchDeleted.status, 404);
+  });
+
+  it('provisions initial admin securely with bcrypt hash, audit log, and duplicate prevention', async () => {
+    const db = testDb as unknown as Db;
+    const plainPassword = 'StrongAdminPassword!2026';
+
+    const first = await provisionInitialAdmin(db, {
+      name: 'Initial Admin',
+      email: 'initial.admin@example.com',
+      password: plainPassword,
+    });
+    assert.equal(first.status, 'created');
+    assert.ok(first.userId);
+
+    const { users, auditLogs } = getCollections(db);
+    const saved = await users.findOne({ email: 'initial.admin@example.com' });
+    assert.ok(saved);
+    assert.equal(saved.role, 'admin');
+    assert.equal(saved.isActive, true);
+    assert.notEqual(saved.passwordHash, plainPassword);
+    assert.equal(await bcrypt.compare(plainPassword, saved.passwordHash), true);
+
+    const audit = await auditLogs.findOne({ action: 'ADMIN_PROVISIONED' });
+    assert.ok(audit);
+    assert.equal(audit.actorRole, 'admin');
+    assert.equal(audit.resourceId, first.userId);
+
+    // Rerunning with same email is safe/idempotent
+    const rerunSame = await provisionInitialAdmin(db, {
+      email: 'initial.admin@example.com',
+      password: plainPassword,
+    });
+    assert.equal(rerunSame.status, 'already_exists');
+
+    // Provisioning a second admin with another email is prevented
+    const secondAdmin = await provisionInitialAdmin(db, {
+      email: 'second.admin@example.com',
+      password: plainPassword,
+    });
+    assert.equal(secondAdmin.status, 'skipped');
+
+    // Normal citizen registration still cannot assign admin role
+    const citizenReg = await request(app).post('/api/v1/auth/register').send({
+      name: 'Normal Citizen',
+      email: 'normal.citizen@example.com',
+      password: 'Password123!',
+      role: 'admin',
+    });
+    assert.equal(citizenReg.status, 201);
+    assert.equal(citizenReg.body.data.user.role, 'citizen');
+  });
+
+  it('provisions initial officer securely with bcrypt hash, audit log, and duplicate prevention', async () => {
+    const db = testDb as unknown as Db;
+    const plainPassword = 'StrongOfficerPassword!2026';
+
+    const first = await provisionInitialOfficer(db, {
+      name: 'Field Officer One',
+      email: 'initial.officer@example.com',
+      password: plainPassword,
+      department: 'Water',
+    });
+    assert.equal(first.status, 'created');
+    assert.ok(first.userId);
+
+    const { users, auditLogs } = getCollections(db);
+    const saved = await users.findOne({ email: 'initial.officer@example.com' });
+    assert.ok(saved);
+    assert.equal(saved.role, 'officer');
+    assert.equal(saved.department, 'Water');
+    assert.equal(saved.isActive, true);
+    assert.notEqual(saved.passwordHash, plainPassword);
+    assert.equal(await bcrypt.compare(plainPassword, saved.passwordHash), true);
+
+    const audit = await auditLogs.findOne({ action: 'OFFICER_PROVISIONED' });
+    assert.ok(audit);
+    assert.equal(audit.actorRole, 'officer');
+    assert.equal(audit.resourceId, first.userId);
+
+    // Rerunning with same email is safe/idempotent
+    const rerunSame = await provisionInitialOfficer(db, {
+      email: 'initial.officer@example.com',
+      password: plainPassword,
+    });
+    assert.equal(rerunSame.status, 'already_exists');
+
+    // Normal citizen registration still cannot assign officer role
+    const citizenReg = await request(app).post('/api/v1/auth/register').send({
+      name: 'Normal Citizen 2',
+      email: 'normal.citizen2@example.com',
+      password: 'Password123!',
+      role: 'officer',
+    });
+    assert.equal(citizenReg.status, 201);
+    assert.equal(citizenReg.body.data.user.role, 'citizen');
   });
 });

@@ -1,0 +1,39 @@
+name: Provision Initial Officer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  provision-officer:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci --include=dev
+
+      - name: Run one-time officer provisioning
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          MONGODB_DB_NAME: ${{ secrets.MONGODB_DB_NAME }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          INTERNAL_SERVICE_TOKEN: ${{ secrets.INTERNAL_SERVICE_TOKEN }}
+          OFFICER_NAME: ${{ secrets.OFFICER_NAME }}
+          OFFICER_EMAIL: ${{ secrets.OFFICER_EMAIL }}
+          OFFICER_PASSWORD: ${{ secrets.OFFICER_PASSWORD }}
+          OFFICER_DEPARTMENT: ${{ secrets.OFFICER_DEPARTMENT }}
+        run: npm run provision:officer
