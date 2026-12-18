@@ -1,15 +1,17 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import type { UserRole } from '../../../core/models/auth.models';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { LanguageService, type UiLang } from '../../../core/services/language.service';
+import { GovernanceBackdropComponent } from '../../../shared/components/governance-backdrop/governance-backdrop.component';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, GovernanceBackdropComponent],
   templateUrl: './login.component.html',
 })
 export class LoginComponent implements OnInit {
@@ -17,10 +19,13 @@ export class LoginComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  readonly languageService = inject(LanguageService);
 
   readonly appName = environment.appName;
   readonly tagline = environment.tagline;
   readonly sessionNotice = this.authService.sessionNotice;
+  readonly registrationSuccess = this.authService.registrationSuccess;
+  readonly hideSignUpForSession = this.authService.hideSignUpForSession;
 
   readonly selectedRole = signal<UserRole>('citizen');
   readonly showPassword = signal(false);
@@ -28,29 +33,36 @@ export class LoginComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
 
+  readonly loginHeading = computed(() => {
+    switch (this.selectedRole()) {
+      case 'officer':
+        return 'Officer Sign In';
+      case 'admin':
+        return 'Admin Sign In';
+      default:
+        return 'Citizen Sign In';
+    }
+  });
+
   readonly roleCards: ReadonlyArray<{
     role: UserRole;
     title: string;
-    description: string;
-    badge: string;
+    subtitle: string;
   }> = [
     {
       role: 'citizen',
       title: 'Citizen',
-      description: 'Submit grievances, attach evidence, and track AI-assisted resolution.',
-      badge: 'Public Portal',
+      subtitle: 'Submit & track grievances',
     },
     {
       role: 'officer',
       title: 'Officer',
-      description: 'Review department queues, AI triage insights, and update progress.',
-      badge: 'Admin Provisioned',
+      subtitle: 'Department triage & resolution',
     },
     {
       role: 'admin',
       title: 'Admin',
-      description: 'Manage departments, provision officers, and audit platform analytics.',
-      badge: 'Restricted',
+      subtitle: 'System & governance oversight',
     },
   ];
 
@@ -72,6 +84,10 @@ export class LoginComponent implements OnInit {
     this.errorMessage.set(null);
   }
 
+  setLanguage(lang: UiLang): void {
+    this.languageService.setLang(lang);
+  }
+
   togglePasswordVisibility(): void {
     this.showPassword.update((v) => !v);
   }
@@ -80,6 +96,7 @@ export class LoginComponent implements OnInit {
     this.errorMessage.set(null);
     this.successMessage.set(null);
     this.authService.clearSessionNotice();
+    this.authService.clearRegistrationSuccess();
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();

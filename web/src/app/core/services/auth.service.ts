@@ -13,6 +13,7 @@ import type {
 import { ApiService } from './api.service';
 
 const TOKEN_STORAGE_KEY = 'janasetu_access_token';
+const JUST_REGISTERED_SESSION_KEY = 'janasetu_just_registered_session';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -21,9 +22,15 @@ export class AuthService {
 
   private readonly userSignal = signal<AuthUser | null>(null);
   private readonly sessionNoticeSignal = signal<string | null>(null);
+  private readonly registrationSuccessSignal = signal<string | null>(null);
+  private readonly hideSignUpForSessionSignal = signal<boolean>(
+    sessionStorage.getItem(JUST_REGISTERED_SESSION_KEY) === 'true',
+  );
 
   readonly currentUser = this.userSignal.asReadonly();
   readonly sessionNotice = this.sessionNoticeSignal.asReadonly();
+  readonly registrationSuccess = this.registrationSuccessSignal.asReadonly();
+  readonly hideSignUpForSession = this.hideSignUpForSessionSignal.asReadonly();
   readonly isAuthenticated = computed(() => this.userSignal() !== null && this.getToken() !== null);
   readonly userRole = computed<UserRole | null>(() => this.userSignal()?.role ?? null);
 
@@ -35,12 +42,17 @@ export class AuthService {
     this.sessionNoticeSignal.set(null);
   }
 
+  clearRegistrationSuccess(): void {
+    this.registrationSuccessSignal.set(null);
+  }
+
   login(payload: LoginRequest, rememberMe = false): Observable<AuthPayload> {
     return this.api.post<AuthPayload>('/auth/login', payload).pipe(
       map((res) => res.data),
       tap((data) => {
         this.persistSession(data.token, data.user, rememberMe);
         this.sessionNoticeSignal.set(null);
+        this.registrationSuccessSignal.set(null);
       }),
     );
   }
@@ -48,9 +60,14 @@ export class AuthService {
   register(payload: RegisterRequest): Observable<AuthPayload> {
     return this.api.post<AuthPayload>('/auth/register', payload).pipe(
       map((res) => res.data),
-      tap((data) => {
-        this.persistSession(data.token, data.user, false);
+      tap(() => {
+        // Do not auto-login; redirect user to Sign In and hide Sign Up for this registration session.
+        this.clearStorage();
+        this.userSignal.set(null);
+        sessionStorage.setItem(JUST_REGISTERED_SESSION_KEY, 'true');
+        this.hideSignUpForSessionSignal.set(true);
         this.sessionNoticeSignal.set(null);
+        this.registrationSuccessSignal.set('Account created successfully!');
       }),
     );
   }
@@ -93,8 +110,11 @@ export class AuthService {
 
   logout(): void {
     this.clearStorage();
+    sessionStorage.removeItem(JUST_REGISTERED_SESSION_KEY);
+    this.hideSignUpForSessionSignal.set(false);
     this.userSignal.set(null);
     this.sessionNoticeSignal.set(null);
+    this.registrationSuccessSignal.set(null);
     void this.router.navigate(['/auth/login']);
   }
 

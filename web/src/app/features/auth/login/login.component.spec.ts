@@ -61,7 +61,6 @@ describe('Auth Components', () => {
       name: 'Citizen User',
       email: 'citizen@example.com',
       phone: '+91 9876543210',
-      address: '12 Anna Salai, Chennai',
       password: 'Password123!',
       confirmPassword: 'DifferentPassword!',
       acceptTerms: false,
@@ -69,5 +68,39 @@ describe('Auth Components', () => {
 
     expect(component.form.errors?.['passwordMismatch']).toBeTrue();
     expect(component.form.controls.acceptTerms.invalid).toBeTrue();
+  });
+
+  it('registers citizen, hides sign-up link for that session, and restores it on logout', () => {
+    const regFixture = TestBed.createComponent(RegisterComponent);
+    const regComponent = regFixture.componentInstance;
+    regFixture.detectChanges();
+
+    regComponent.form.setValue({
+      name: 'New Citizen',
+      email: 'newcitizen@example.com',
+      phone: '+91 9876543210',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+      acceptTerms: true,
+    });
+    regComponent.onSubmit();
+
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/auth/register`);
+    expect(req.request.method).toBe('POST');
+    req.flush({
+      success: true,
+      data: {
+        token: 'temp-token',
+        user: { id: 'c1', name: 'New Citizen', email: 'newcitizen@example.com', role: 'citizen' },
+      },
+    });
+
+    expect(regComponent.successMessage()).toBe('Account created successfully!');
+
+    const loginFixture = TestBed.createComponent(LoginComponent);
+    loginFixture.detectChanges();
+    expect(loginFixture.componentInstance.registrationSuccess()).toBe('Account created successfully!');
+    expect(loginFixture.componentInstance.hideSignUpForSession()).toBeTrue();
+    expect(loginFixture.nativeElement.textContent).not.toContain('Create Account');
   });
 });

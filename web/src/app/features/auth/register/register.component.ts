@@ -10,6 +10,7 @@ import { Router, RouterLink } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { GovernanceBackdropComponent } from '../../../shared/components/governance-backdrop/governance-backdrop.component';
 
 function passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
   const password = control.get('password')?.value as string | undefined;
@@ -23,7 +24,7 @@ function passwordsMatchValidator(control: AbstractControl): ValidationErrors | n
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, GovernanceBackdropComponent],
   templateUrl: './register.component.html',
 })
 export class RegisterComponent {
@@ -44,8 +45,7 @@ export class RegisterComponent {
     {
       name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
       email: ['', [Validators.required, Validators.email]],
-      phone: ['', [Validators.required, Validators.pattern(/^[0-9+\-\s]{7,20}$/)]],
-      address: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(300)]],
+      phone: ['', [Validators.pattern(/^(?:[0-9+\-\s]{7,20})?$/)]],
       password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(128)]],
       confirmPassword: ['', [Validators.required]],
       acceptTerms: [false, [Validators.requiredTrue]],
@@ -71,6 +71,7 @@ export class RegisterComponent {
     }
 
     const { name, email, phone, password } = this.form.getRawValue();
+    const trimmedPhone = phone.trim();
     this.isSubmitting.set(true);
 
     // Public registration is strictly for Citizen accounts (enforced by backend).
@@ -78,14 +79,14 @@ export class RegisterComponent {
       .register({
         name: name.trim(),
         email: email.trim(),
-        phone: phone.trim(),
+        ...(trimmedPhone ? { phone: trimmedPhone } : {}),
         password,
       })
       .subscribe({
         next: () => {
           this.isSubmitting.set(false);
-          this.successMessage.set('Citizen account created successfully. Redirecting...');
-          void this.router.navigateByUrl('/citizen/dashboard');
+          this.successMessage.set('Account created successfully!');
+          void this.router.navigate(['/auth/login'], { queryParams: { role: 'citizen' } });
         },
         error: (err: unknown) => {
           this.isSubmitting.set(false);

@@ -93,6 +93,15 @@ describe('JANASETU AI Backend Phase 2 API', () => {
     assert.equal(regRes.body.data.user.role, 'citizen');
     assert.ok(regRes.body.data.token);
 
+    const officerSpoofRes = await request(app).post('/api/v1/auth/register').send({
+      name: 'Officer Spoof',
+      email: 'officer-spoof@example.com',
+      password: 'Password123!',
+      role: 'officer',
+    });
+    assert.equal(officerSpoofRes.status, 201);
+    assert.equal(officerSpoofRes.body.data.user.role, 'citizen');
+
     const dupRes = await request(app).post('/api/v1/auth/register').send({
       name: 'Citizen One Dup',
       email: 'citizen1@example.com',

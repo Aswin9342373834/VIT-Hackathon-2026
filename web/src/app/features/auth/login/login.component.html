@@ -1,209 +1,321 @@
-<div class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-teal-50/60 flex items-center justify-center px-4 py-8 sm:px-6 lg:px-8">
-  <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl bg-white shadow-xl shadow-slate-200/70 border border-slate-200/80 overflow-hidden">
-    <!-- Left Branding & Civic Illustration Panel -->
-    <div class="lg:col-span-6 bg-gradient-to-br from-[#0f2942] via-[#133b5c] to-[#0d9488] text-white p-8 sm:p-10 flex flex-col justify-between">
-      <div>
-        <div class="inline-flex items-center gap-2.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium tracking-wide text-teal-100 border border-white/15">
-          <span class="h-2 w-2 rounded-full bg-teal-300"></span>
-          Civic Grievance Intelligence Platform
-        </div>
+<div class="relative min-h-screen flex flex-col justify-between px-3 py-4 sm:px-6 sm:py-6 lg:px-8 overflow-x-hidden">
+  <app-governance-backdrop />
 
-        <h1 class="mt-6 text-3xl sm:text-4xl font-bold tracking-tight">
-          {{ appName }}
-        </h1>
-        <p class="mt-2 text-sm sm:text-base font-medium text-teal-200">
-          {{ tagline }}
-        </p>
+  <!-- Top Navigation Bar: Back Home + Language Selector (EN / TA) -->
+  <header class="relative z-10 w-full max-w-2xl mx-auto flex items-center justify-between gap-2">
+    <a
+      routerLink="/"
+      class="inline-flex items-center gap-1.5 rounded-full bg-white/55 backdrop-blur-md border border-white/75 px-3 py-1.5 text-xs font-semibold text-[#092D59] shadow-sm hover:bg-white/75 transition"
+    >
+      {{ languageService.dict()['backHome'] }}
+    </a>
 
-        <p class="mt-5 text-sm leading-relaxed text-slate-200">
-          An AI-powered petition triage engine that helps citizens submit grievances effortlessly while enabling departments to classify, prioritize, summarize, and resolve public issues faster.
-        </p>
-      </div>
+    <div
+      class="inline-flex items-center gap-1.5 rounded-full bg-white/55 backdrop-blur-md border border-white/75 px-2.5 py-1 shadow-sm"
+      role="group"
+      aria-label="Language selector"
+    >
+      <svg class="h-3.5 w-3.5 text-[#092D59] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <line x1="2" y1="12" x2="22" y2="12" />
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+      </svg>
+      <button
+        type="button"
+        (click)="setLanguage('en')"
+        [class]="
+          languageService.lang() === 'en'
+            ? 'rounded-full bg-[#092D59] px-2 py-0.5 text-[11px] font-bold text-white transition'
+            : 'rounded-full px-2 py-0.5 text-[11px] font-semibold text-[#092D59] hover:bg-white/60 transition'
+        "
+      >
+        EN
+      </button>
+      <button
+        type="button"
+        (click)="setLanguage('ta')"
+        [class]="
+          languageService.lang() === 'ta'
+            ? 'rounded-full bg-[#092D59] px-2 py-0.5 text-[11px] font-bold text-white transition'
+            : 'rounded-full px-2 py-0.5 text-[11px] font-semibold text-[#092D59] hover:bg-white/60 transition'
+        "
+      >
+        தமிழ்
+      </button>
+    </div>
+  </header>
 
-      <!-- Clean Civic Tech SVG Illustration (no external or fake govt emblem) -->
-      <div class="mt-8 rounded-xl bg-white/10 border border-white/15 p-5 backdrop-blur-sm">
-        <svg viewBox="0 0 360 140" class="w-full h-32" fill="none" aria-hidden="true">
-          <rect x="12" y="20" width="140" height="96" rx="10" fill="white" fill-opacity="0.12" stroke="white" stroke-opacity="0.25" />
-          <rect x="26" y="38" width="74" height="8" rx="4" fill="#99F6E4" />
-          <rect x="26" y="56" width="110" height="6" rx="3" fill="white" fill-opacity="0.55" />
-          <rect x="26" y="70" width="94" height="6" rx="3" fill="white" fill-opacity="0.4" />
-          <rect x="26" y="88" width="52" height="14" rx="7" fill="#14B8A6" />
-          <path d="M164 68 H198" stroke="#5EEAD4" stroke-width="2.5" stroke-dasharray="4 4" />
-          <circle cx="204" cy="68" r="5" fill="#5EEAD4" />
-          <rect x="218" y="20" width="130" height="96" rx="10" fill="white" fill-opacity="0.12" stroke="white" stroke-opacity="0.25" />
-          <circle cx="244" cy="48" r="12" fill="#14B8A6" fill-opacity="0.85" />
-          <path d="M239 48 L243 52 L250 44" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-          <rect x="266" y="42" width="66" height="7" rx="3.5" fill="white" fill-opacity="0.85" />
-          <rect x="266" y="55" width="48" height="5" rx="2.5" fill="#99F6E4" />
-          <rect x="234" y="76" width="98" height="8" rx="4" fill="white" fill-opacity="0.35" />
-          <rect x="234" y="92" width="76" height="8" rx="4" fill="white" fill-opacity="0.25" />
-        </svg>
-        <div class="mt-3 flex items-center justify-between text-xs text-teal-100">
-          <span>Smart Department Routing</span>
-          <span>Real-Time Status Tracking</span>
-        </div>
-      </div>
+  <!-- Main Centered Auth Stack -->
+  <main class="relative z-10 w-full max-w-2xl mx-auto my-auto py-4 sm:py-6 space-y-4">
+    <!-- Brand Header Section -->
+    <div class="text-center">
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
+        <span class="text-[#092D59]">JANASETU </span>
+        <span class="text-[#00BFA6]">AI</span>
+      </h1>
+      <p class="mt-1.5 text-xs sm:text-sm font-medium text-[#092D59]/90">
+        {{ tagline }}
+      </p>
+      <div class="mx-auto mt-2.5 h-1 w-20 rounded-full bg-[#00BFA6] shadow-[0_0_12px_rgba(83,245,229,0.75)]"></div>
     </div>
 
-    <!-- Right Login Form Card -->
-    <div class="lg:col-span-6 p-8 sm:p-10 flex flex-col justify-center bg-white">
-      <div class="w-full max-w-md mx-auto">
-        <a routerLink="/" class="inline-block mb-4 text-xs font-semibold text-teal-700 hover:underline">
-          ← Back to Home
-        </a>
-        <h2 class="text-2xl font-bold text-[#0f2942]">Sign in to your account</h2>
-        <p class="mt-1.5 text-sm text-slate-600">
-          Select your portal role to continue. Backend JWT verification enforces actual permissions.
-        </p>
+    <!-- Card 1: Select Portal Role -->
+    <section
+      class="rounded-3xl p-4 sm:p-6 border border-white/80 shadow-[0_20px_50px_rgba(9,45,89,0.14)]"
+      style="background: rgba(255, 255, 255, 0.56); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);"
+      aria-labelledby="role-selection-heading"
+    >
+      <h2 id="role-selection-heading" class="text-sm sm:text-base font-bold text-[#092D59] text-center">
+        Select Portal Role
+      </h2>
 
-        <!-- Role Selection Cards (UI choice only; backend JWT verifies real role) -->
-        <div class="mt-5 grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Select portal role">
-          @for (card of roleCards; track card.role) {
-            <button
-              type="button"
-              (click)="selectRole(card.role)"
-              [attr.aria-pressed]="selectedRole() === card.role"
-              [class]="
-                selectedRole() === card.role
-                  ? 'rounded-xl border-2 border-[#0f2942] bg-teal-50/70 p-3 text-left shadow-sm transition'
-                  : 'rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-slate-300 hover:bg-slate-50 transition'
-              "
-            >
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-xs font-bold text-[#0f2942]">{{ card.title }}</span>
-                <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                  {{ card.badge }}
+      <div class="mt-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3" role="radiogroup" aria-label="Select portal role">
+        @for (card of roleCards; track card.role) {
+          <button
+            type="button"
+            (click)="selectRole(card.role)"
+            [attr.aria-pressed]="selectedRole() === card.role"
+            [class]="
+              selectedRole() === card.role
+                ? 'relative rounded-2xl p-3.5 text-left transition-all duration-200 border-2 border-[#53F5E5] text-white shadow-[0_10px_28px_rgba(83,245,229,0.45)]'
+                : 'relative rounded-2xl p-3.5 text-left transition-all duration-200 border border-white/85 bg-white/60 text-[#092D59] hover:bg-white/80 hover:border-[#8DBCEB] shadow-sm'
+            "
+            [style]="
+              selectedRole() === card.role
+                ? 'background: linear-gradient(135deg, #073B70 0%, #092D59 42%, #00BFA6 100%);'
+                : ''
+            "
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span
+                  [class]="
+                    selectedRole() === card.role
+                      ? 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-[#53F5E5]'
+                      : 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#C7E4F8]/70 text-[#092D59]'
+                  "
+                >
+                  @if (card.role === 'citizen') {
+                    <!-- User icon -->
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  } @else if (card.role === 'officer') {
+                    <!-- Briefcase icon -->
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+                      <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                    </svg>
+                  } @else {
+                    <!-- Shield-check icon -->
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4" />
+                    </svg>
+                  }
                 </span>
+                <div class="min-w-0">
+                  <span class="block text-sm font-bold truncate">{{ card.title }}</span>
+                  <span
+                    [class]="
+                      selectedRole() === card.role
+                        ? 'block text-[11px] text-[#C7E4F8] truncate'
+                        : 'block text-[11px] text-[#073B70]/80 truncate'
+                    "
+                  >
+                    {{ card.subtitle }}
+                  </span>
+                </div>
               </div>
-              <p class="mt-1 text-[11px] leading-snug text-slate-600 line-clamp-2">
-                {{ card.description }}
-              </p>
-            </button>
-          }
-        </div>
 
+              @if (selectedRole() === card.role) {
+                <span
+                  class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[#092D59] shadow"
+                  aria-label="Selected"
+                >
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                  </svg>
+                </span>
+              }
+            </div>
+          </button>
+        }
+      </div>
+
+      <!-- Security Information Strip -->
+      <div class="mt-3.5 rounded-xl border border-[#8DBCEB]/80 bg-[#C7E4F8]/60 px-3.5 py-2 text-center text-xs font-medium text-[#092D59]">
         @if (selectedRole() === 'officer') {
-          <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50/80 px-3.5 py-2.5 text-xs text-blue-900">
-            Officer accounts are provisioned by your Platform Administrator. If your account is not yet active, contact your Administrator.
-          </div>
-        } @else if (selectedRole() === 'admin') {
-          <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
-            Administrator access uses secure provisioning only. Public admin registration is disabled.
-          </div>
+          Officer accounts are provisioned securely by your Platform Administrator. Backend JWT verifies actual role access.
+        } @else if (selectedRole() === 'citizen') {
+          Administrator accounts are provisioned securely. Public admin registration is disabled.
+        } @else {
+          Administrator accounts are provisioned securely. Public admin registration is disabled.
         }
+      </div>
+    </section>
 
-        @if (sessionNotice()) {
-          <div role="alert" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            {{ sessionNotice() }}
-          </div>
-        }
+    <!-- Card 2: Dynamic Sign In Card -->
+    <section
+      class="rounded-3xl p-5 sm:p-7 border border-white/80 shadow-[0_24px_56px_rgba(9,45,89,0.16)]"
+      style="background: rgba(255, 255, 255, 0.64); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);"
+      aria-labelledby="login-card-heading"
+    >
+      <div class="text-center">
+        <h2 id="login-card-heading" class="text-xl sm:text-2xl font-bold text-[#092D59]">
+          {{ loginHeading() }}
+        </h2>
+        <p class="mt-1 text-xs text-[#073B70]/85">
+          Sign in with your registered credentials to access your portal.
+        </p>
+      </div>
 
-        @if (errorMessage()) {
-          <div role="alert" class="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {{ errorMessage() }}
-          </div>
-        }
+      @if (sessionNotice()) {
+        <div role="alert" class="mt-4 rounded-xl border border-amber-300 bg-amber-50/95 px-4 py-3 text-sm text-amber-900">
+          {{ sessionNotice() }}
+        </div>
+      }
 
-        @if (successMessage()) {
-          <div role="status" class="mt-5 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">
-            {{ successMessage() }}
-          </div>
-        }
+      @if (errorMessage()) {
+        <div role="alert" class="mt-4 rounded-xl border border-red-300 bg-red-50/95 px-4 py-3 text-sm text-red-800">
+          {{ errorMessage() }}
+        </div>
+      }
 
-        <form [formGroup]="form" (ngSubmit)="onSubmit()" class="mt-6 space-y-5" novalidate>
-          <div>
-            <label for="login-email" class="block text-sm font-medium text-slate-700">
-              Email address
-            </label>
+      @if (successMessage() || registrationSuccess()) {
+        <div role="status" class="mt-4 rounded-xl border border-[#00BFA6] bg-teal-50/95 px-4 py-3 text-sm text-[#092D59]">
+          {{ successMessage() ?? registrationSuccess() }}
+        </div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="mt-5 space-y-4" novalidate>
+        <div>
+          <label for="login-email" class="block text-sm font-semibold text-[#092D59]">
+            Email address
+          </label>
+          <div class="relative mt-1.5">
+            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#092D59]/75">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+            </span>
             <input
               id="login-email"
               type="email"
               formControlName="email"
               autocomplete="email"
               placeholder="you@example.com"
-              class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 shadow-sm transition focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              class="js-glass-input block w-full rounded-xl pl-10 pr-3.5 py-2.5 text-sm shadow-sm"
             />
-            @if (form.controls.email.touched && form.controls.email.invalid) {
-              <p class="mt-1.5 text-xs text-red-600">
-                @if (form.controls.email.errors?.['required']) {
-                  Email address is required.
-                } @else if (form.controls.email.errors?.['email']) {
-                  Please enter a valid email address.
-                }
-              </p>
-            }
           </div>
+          @if (form.controls.email.touched && form.controls.email.invalid) {
+            <p class="mt-1.5 text-xs font-medium text-red-700">
+              @if (form.controls.email.errors?.['required']) {
+                Email address is required.
+              } @else if (form.controls.email.errors?.['email']) {
+                Please enter a valid email address.
+              }
+            </p>
+          }
+        </div>
 
-          <div>
-            <div class="flex items-center justify-between">
-              <label for="login-password" class="block text-sm font-medium text-slate-700">
-                Password
-              </label>
-              <a routerLink="/auth/forgot-password" class="text-xs font-medium text-teal-700 hover:text-teal-800 hover:underline">
-                Forgot password?
-              </a>
-            </div>
-            <div class="relative mt-1.5">
-              <input
-                id="login-password"
-                [type]="showPassword() ? 'text' : 'password'"
-                formControlName="password"
-                autocomplete="current-password"
-                placeholder="Enter your password"
-                class="block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 pr-16 text-sm text-slate-900 placeholder-slate-400 shadow-sm transition focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-              />
-              <button
-                type="button"
-                (click)="togglePasswordVisibility()"
-                [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
-                class="absolute inset-y-0 right-0 px-3 text-xs font-medium text-slate-600 hover:text-slate-900 focus:outline-none"
-              >
-                {{ showPassword() ? 'Hide' : 'Show' }}
-              </button>
-            </div>
-            @if (form.controls.password.touched && form.controls.password.invalid) {
-              <p class="mt-1.5 text-xs text-red-600">Password is required.</p>
-            }
+        <div>
+          <label for="login-password" class="block text-sm font-semibold text-[#092D59]">
+            Password
+          </label>
+          <div class="relative mt-1.5">
+            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-[#092D59]/75">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </span>
+            <input
+              id="login-password"
+              [type]="showPassword() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="current-password"
+              placeholder="Enter your password"
+              class="js-glass-input block w-full rounded-xl pl-10 pr-12 py-2.5 text-sm shadow-sm"
+            />
+            <button
+              type="button"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              class="absolute inset-y-0 right-0 flex items-center px-3.5 text-[#092D59] hover:text-[#00BFA6] focus:outline-none"
+            >
+              @if (showPassword()) {
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                  <line x1="1" y1="1" x2="23" y2="23" />
+                </svg>
+              } @else {
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              }
+            </button>
           </div>
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <p class="mt-1.5 text-xs font-medium text-red-700">Password is required.</p>
+          }
+        </div>
 
-          <div class="flex items-center justify-between">
-            <label class="inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
-              <input
-                type="checkbox"
-                formControlName="rememberMe"
-                class="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-600"
-              />
-              <span>Remember me on this device</span>
-            </label>
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="inline-flex items-center gap-2 text-sm text-[#092D59] cursor-pointer">
+            <input
+              type="checkbox"
+              formControlName="rememberMe"
+              class="h-4 w-4 rounded border-[#092D59]/35 text-[#00BFA6] focus:ring-[#53F5E5]"
+            />
+            <span>Remember Me</span>
+          </label>
 
-          <button
-            type="submit"
-            [disabled]="isSubmitting()"
-            class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0f2942] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#163a5c] focus:outline-none focus:ring-2 focus:ring-teal-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            @if (isSubmitting()) {
-              <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
-              <span>Signing in...</span>
-            } @else {
-              <span>Sign In</span>
-            }
-          </button>
-        </form>
+          <a routerLink="/auth/forgot-password" class="text-xs font-semibold text-[#073B70] hover:text-[#092D59] hover:underline">
+            Forgot Password?
+          </a>
+        </div>
 
-        @if (selectedRole() === 'citizen') {
-          <div class="mt-6 border-t border-slate-200 pt-5 text-center text-sm text-slate-600">
-            New citizen user?
-            <a routerLink="/auth/register" class="font-semibold text-teal-700 hover:text-teal-800 hover:underline">
-              Create a Citizen Account
-            </a>
-          </div>
-        } @else {
-          <div class="mt-6 border-t border-slate-200 pt-5 text-center text-xs text-slate-500">
-            Public registration is restricted to Citizen accounts.
-          </div>
-        }
-      </div>
+        <button
+          type="submit"
+          [disabled]="isSubmitting()"
+          class="js-btn-gradient w-full inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm sm:text-base font-bold disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          @if (isSubmitting()) {
+            <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+            <span>Signing in...</span>
+          } @else {
+            <span>{{ languageService.dict()['signIn'] }}</span>
+          }
+        </button>
+      </form>
+
+      @if (selectedRole() === 'citizen' && !hideSignUpForSession()) {
+        <div class="mt-5 border-t border-[#092D59]/15 pt-4 text-center text-sm text-[#092D59]">
+          Don't have an account?
+          <a routerLink="/auth/register" class="font-bold text-[#073B70] hover:text-[#00BFA6] hover:underline">
+            Create Account
+          </a>
+        </div>
+      }
+    </section>
+
+    <!-- Below Login Card: How JANASETU AI Works -->
+    <div class="text-center pt-1 pb-2">
+      <a
+        routerLink="/how-it-works"
+        class="inline-flex items-center gap-2 rounded-full bg-white/65 backdrop-blur-md border border-white/80 px-4 py-2 text-xs sm:text-sm font-semibold text-[#092D59] shadow-sm hover:bg-white/85 hover:border-[#53F5E5] transition"
+      >
+        <svg class="h-4 w-4 text-[#00BFA6] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="16" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12.01" y2="8" />
+        </svg>
+        <span>How JANASETU AI Works</span>
+      </a>
     </div>
-  </div>
+  </main>
 </div>
