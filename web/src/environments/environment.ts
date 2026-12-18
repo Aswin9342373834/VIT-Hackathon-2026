@@ -3,5 +3,5 @@ export const environment = {
   appName: 'JANASETU AI',
   tagline: 'Your Voice. Our Intelligence. Better Governance.',
   appDomain: 'civic-grievance-triage',
-  apiBaseUrl: '/api/v1',
+  apiBaseUrl: 'https://janasetu-backend.onrender.com/api/v1',
 };
