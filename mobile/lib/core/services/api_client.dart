@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
@@ -114,7 +115,9 @@ class ApiClient {
 
   Future<http.Response> _send(Future<http.Response> Function() fn) async {
     try {
-      return await fn().timeout(const Duration(seconds: 15));
+      return await fn().timeout(const Duration(seconds: 45));
+    } on TimeoutException {
+      throw ApiException('Server is taking too long to respond (cold start). Please try again.');
     } on SocketException {
       throw ApiException('Unable to reach server. Please check your connection.');
     }
