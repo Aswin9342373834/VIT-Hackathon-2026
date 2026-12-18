@@ -9,6 +9,8 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
+    "provision:admin": "tsx scripts/provisionAdmin.ts",
+    "provision:officer": "tsx scripts/provisionOfficer.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/api.test.ts"
   },
@@ -20,10 +22,10 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mongodb": "^6.12.0",
+    "mongodb": "^7.10.1",
     "multer": "^2.5.0",
     "socket.io": "^4.8.4",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -35,7 +37,6 @@
     "@types/supertest": "^7.2.1",
     "supertest": "^7.3.2",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "typescript": "^5.7.2"
   }
 }
