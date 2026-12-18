@@ -23,14 +23,10 @@ services:
     name: janasetu-backend
     runtime: node
     rootDir: backend
-    plan: starter
+    plan: free
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
-    disk:
-      name: janasetu-uploads
-      mountPath: /opt/render/project/src/backend/uploads
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production

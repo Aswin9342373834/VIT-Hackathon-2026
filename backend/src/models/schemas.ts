@@ -73,6 +73,7 @@ export interface AttachmentMetadata {
   originalName: string;
   mimeType: string;
   sizeBytes: number;
+  gridfsFileId?: ObjectId;
   uploadedAt: Date;
 }
 
@@ -186,6 +187,7 @@ export interface ResolutionEvidenceItem {
   originalName: string;
   mimeType: string;
   sizeBytes: number;
+  gridfsFileId?: ObjectId;
   evidenceType: EvidenceType;
   uploadedById: ObjectId;
   uploadedAt: Date;

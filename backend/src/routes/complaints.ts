@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import { ObjectId, type Filter } from 'mongodb';
@@ -8,7 +7,15 @@ import type { Env } from '../config/env.js';
 import { getCollections } from '../db/collections.js';
 import type { AuthenticatedUser } from '../middlewares/auth.js';
 import { requireAuth, requireRole } from '../middlewares/auth.js';
-import { uploadAttachment, validateUploadedFileContent } from '../middlewares/upload.js';
+import {
+  generateSafeFilename,
+  uploadAttachment,
+  validateUploadedBuffer,
+} from '../middlewares/upload.js';
+import {
+  readEvidenceBuffer,
+  saveEvidenceFile,
+} from '../services/evidenceStorage.js';
 import {
   assignComplaintSchema,
   createComplaintSchema,
@@ -583,17 +590,30 @@ export function createComplaintsRouter(env: Env): Router {
       assertComplaintAccess(complaint, req.user!);
 
       for (const file of files) {
-        validateUploadedFileContent(file.path, file.mimetype);
+        validateUploadedBuffer(file.buffer, file.mimetype);
       }
 
       const now = new Date();
-      const newAttachments = files.map((file) => ({
-        filename: file.filename,
-        originalName: file.originalname,
-        mimeType: file.mimetype,
-        sizeBytes: file.size,
-        uploadedAt: now,
-      }));
+      const newAttachments = await Promise.all(
+        files.map(async (file) => {
+          const filename = generateSafeFilename(file.originalname);
+          const gridfsFileId = await saveEvidenceFile({
+            buffer: file.buffer,
+            filename,
+            originalName: file.originalname,
+            mimeType: file.mimetype,
+            metadata: { complaintId: rawId, uploadedById: req.user!.id, evidenceType: 'CITIZEN' },
+          });
+          return {
+            filename,
+            originalName: file.originalname,
+            mimeType: file.mimetype,
+            sizeBytes: file.size,
+            gridfsFileId,
+            uploadedAt: now,
+          };
+        }),
+      );
 
       await complaints.updateOne(
         { _id: complaintId },
@@ -630,7 +650,7 @@ export function createComplaintsRouter(env: Env): Router {
 
       assertComplaintAccess(complaint, req.user!);
 
-      let matched: { filename: string; mimeType: string } | undefined =
+      let matched: { filename: string; mimeType: string; gridfsFileId?: ObjectId } | undefined =
         complaint.attachments.find((a) => a.filename === safeFilename);
       if (!matched) {
         const report = await complaintResolutionReports.findOne({ complaintId: complaint._id! });
@@ -642,13 +662,13 @@ export function createComplaintsRouter(env: Env): Router {
         throw new AppError(404, 'Attachment not found');
       }
 
-      const filePath = path.resolve(__dirname, '../../uploads', safeFilename);
-      if (!existsSync(filePath)) {
-        throw new AppError(404, 'Attachment file missing on server');
+      const buffer = await readEvidenceBuffer(safeFilename, matched.gridfsFileId);
+      if (!buffer) {
+        throw new AppError(404, 'Attachment file missing in storage');
       }
 
       res.type(matched.mimeType);
-      res.sendFile(filePath);
+      res.send(buffer);
     }),
   );
 

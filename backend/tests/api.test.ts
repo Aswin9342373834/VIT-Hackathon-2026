@@ -637,5 +637,36 @@ describe('JANASETU AI Backend Phase 2 API', () => {
     assert.equal(dashboardRes.status, 200);
     assert.equal(dashboardRes.body.data.counts.additionalEvidenceRequested, 1);
     assert.ok(dashboardRes.body.data.reports.length >= 1);
+
+    // GridFS persistence, retrieval, missing file 404, and deletion verification
+    const beforeFilename = beforeUpload.body.data.uploaded[0].filename as string;
+    assert.ok(beforeUpload.body.data.uploaded[0].gridfsFileId);
+
+    const fetchBefore = await request(app)
+      .get(`/api/v1/complaints/${complaintId}/attachments/${beforeFilename}`)
+      .set('Authorization', `Bearer ${waterToken}`);
+    assert.equal(fetchBefore.status, 200);
+    assert.ok(Buffer.isBuffer(fetchBefore.body));
+    assert.equal(fetchBefore.body.length, validPng.length);
+
+    const missingFile = await request(app)
+      .get(`/api/v1/complaints/${complaintId}/attachments/nonexistent-file.png`)
+      .set('Authorization', `Bearer ${waterToken}`);
+    assert.equal(missingFile.status, 404);
+
+    const unauthFile = await request(app)
+      .get(`/api/v1/complaints/${complaintId}/attachments/${beforeFilename}`)
+      .set('Authorization', `Bearer ${roadsToken}`);
+    assert.equal(unauthFile.status, 403);
+
+    const delBefore = await request(app)
+      .delete(`/api/v1/complaints/${complaintId}/evidence/BEFORE/${beforeFilename}`)
+      .set('Authorization', `Bearer ${waterToken}`);
+    assert.equal(delBefore.status, 200);
+
+    const fetchDeleted = await request(app)
+      .get(`/api/v1/complaints/${complaintId}/attachments/${beforeFilename}`)
+      .set('Authorization', `Bearer ${waterToken}`);
+    assert.equal(fetchDeleted.status, 404);
   });
 });

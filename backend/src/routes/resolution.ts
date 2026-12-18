@@ -1,4 +1,3 @@
-import { existsSync, readFileSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import { ObjectId } from 'mongodb';
@@ -7,7 +6,16 @@ import type { Env } from '../config/env.js';
 import { getCollections } from '../db/collections.js';
 import type { AuthenticatedUser } from '../middlewares/auth.js';
 import { requireAuth, requireRole } from '../middlewares/auth.js';
-import { uploadAttachment, validateUploadedFileContent } from '../middlewares/upload.js';
+import {
+  generateSafeFilename,
+  uploadAttachment,
+  validateUploadedBuffer,
+} from '../middlewares/upload.js';
+import {
+  deleteEvidenceFile,
+  readEvidenceBuffer,
+  saveEvidenceFile,
+} from '../services/evidenceStorage.js';
 import {
   adminVerificationSchema,
   citizenFeedbackSchema,
@@ -70,20 +78,19 @@ async function getOrCreateDraftReport(
   return { ...doc, _id: result.insertedId };
 }
 
-function loadEvidenceBase64(
-  items: Array<{ filename: string; mimeType: string }>,
+async function loadEvidenceBase64(
+  items: Array<{ filename: string; mimeType: string; gridfsFileId?: ObjectId }>,
   label: 'CITIZEN' | 'BEFORE' | 'AFTER',
-): VisionImageInput[] {
+): Promise<VisionImageInput[]> {
   const results: VisionImageInput[] = [];
   for (const item of items.slice(0, 3)) {
     if (!item.mimeType.startsWith('image/')) continue;
-    const filePath = path.resolve(__dirname, '../../uploads', path.basename(item.filename));
-    if (!existsSync(filePath)) continue;
-    const b64 = readFileSync(filePath).toString('base64');
+    const buf = await readEvidenceBuffer(item.filename, item.gridfsFileId);
+    if (!buf) continue;
     results.push({
       filename: item.filename,
       mime_type: item.mimeType,
-      base64_data: b64,
+      base64_data: buf.toString('base64'),
       label,
     });
   }
@@ -371,19 +378,12 @@ export function createResolutionRouter(env: Env): Router {
       assertComplaintAccess(complaint, req.user!);
 
       for (const file of files) {
-        validateUploadedFileContent(file.path, file.mimetype);
+        validateUploadedBuffer(file.buffer, file.mimetype);
       }
 
       const report = await getOrCreateDraftReport(complaintId, new ObjectId(req.user!.id));
       const existingList = evidenceType === 'BEFORE' ? report.beforeEvidence : report.afterEvidence;
       if (existingList.length + files.length > 6) {
-        for (const file of files) {
-          try {
-            unlinkSync(file.path);
-          } catch {
-            // ignore
-          }
-        }
         throw new AppError(400, `Maximum 6 ${evidenceType} evidence files allowed per complaint`);
       }
 
@@ -407,16 +407,29 @@ export function createResolutionRouter(env: Env): Router {
           : undefined;
 
       const now = new Date();
-      const newItems: ResolutionEvidenceItem[] = files.map((file) => ({
-        filename: file.filename,
-        originalName: file.originalname,
-        mimeType: file.mimetype,
-        sizeBytes: file.size,
-        evidenceType: evidenceType as 'BEFORE' | 'AFTER',
-        uploadedById: new ObjectId(req.user!.id),
-        uploadedAt: now,
-        ...(gps ? { gps } : {}),
-      }));
+      const newItems: ResolutionEvidenceItem[] = await Promise.all(
+        files.map(async (file) => {
+          const filename = generateSafeFilename(file.originalname);
+          const gridfsFileId = await saveEvidenceFile({
+            buffer: file.buffer,
+            filename,
+            originalName: file.originalname,
+            mimeType: file.mimetype,
+            metadata: { complaintId: rawId, uploadedById: req.user!.id, evidenceType },
+          });
+          return {
+            filename,
+            originalName: file.originalname,
+            mimeType: file.mimetype,
+            sizeBytes: file.size,
+            gridfsFileId,
+            evidenceType: evidenceType as 'BEFORE' | 'AFTER',
+            uploadedById: new ObjectId(req.user!.id),
+            uploadedAt: now,
+            ...(gps ? { gps } : {}),
+          };
+        }),
+      );
 
       const targetField = evidenceType === 'BEFORE' ? 'beforeEvidence' : 'afterEvidence';
       await complaintResolutionReports.updateOne(
@@ -474,6 +487,10 @@ export function createResolutionRouter(env: Env): Router {
       }
 
       const targetField = evidenceType === 'BEFORE' ? 'beforeEvidence' : 'afterEvidence';
+      const existingItem = (
+        evidenceType === 'BEFORE' ? report.beforeEvidence : report.afterEvidence
+      ).find((item) => item.filename === safeFilename);
+
       await complaintResolutionReports.updateOne(
         { _id: report._id! },
         {
@@ -481,6 +498,10 @@ export function createResolutionRouter(env: Env): Router {
           $set: { updatedAt: new Date() },
         },
       );
+
+      if (existingItem) {
+        await deleteEvidenceFile(safeFilename, existingItem.gridfsFileId);
+      }
 
       res.json({ success: true, data: { removed: safeFilename } });
     }),
@@ -503,8 +524,8 @@ export function createResolutionRouter(env: Env): Router {
 
       const report = await getOrCreateDraftReport(complaintId, new ObjectId(req.user!.id));
       const images = [
-        ...loadEvidenceBase64(complaint.attachments, 'CITIZEN'),
-        ...loadEvidenceBase64(report.beforeEvidence, 'BEFORE'),
+        ...(await loadEvidenceBase64(complaint.attachments, 'CITIZEN')),
+        ...(await loadEvidenceBase64(report.beforeEvidence, 'BEFORE')),
       ];
 
       const aiResult = await analyzeVisualEvidenceWithAi(env, {
@@ -654,8 +675,8 @@ export function createResolutionRouter(env: Env): Router {
       assertComplaintAccess(complaint, req.user!);
 
       const report = await getOrCreateDraftReport(complaintId, new ObjectId(req.user!.id));
-      const beforeImages = loadEvidenceBase64(report.beforeEvidence, 'BEFORE');
-      const afterImages = loadEvidenceBase64(report.afterEvidence, 'AFTER');
+      const beforeImages = await loadEvidenceBase64(report.beforeEvidence, 'BEFORE');
+      const afterImages = await loadEvidenceBase64(report.afterEvidence, 'AFTER');
 
       const compared = await compareBeforeAfterWithAi(env, {
         complaint_id: rawId,

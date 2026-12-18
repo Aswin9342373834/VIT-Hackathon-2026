@@ -71,7 +71,11 @@ export class InMemoryCollection<T extends Doc> {
 
   async updateOne(
     filter: Record<string, unknown>,
-    update: { $set?: Record<string, unknown>; $push?: Record<string, unknown> },
+    update: {
+      $set?: Record<string, unknown>;
+      $push?: Record<string, unknown>;
+      $pull?: Record<string, unknown>;
+    },
   ): Promise<{ matchedCount: number; modifiedCount: number }> {
     const idx = this.rows.findIndex((r) => matchesFilter(r, filter));
     if (idx === -1) {
@@ -93,9 +97,30 @@ export class InMemoryCollection<T extends Doc> {
         current[field] = existing;
       }
     }
+    if (update.$pull) {
+      for (const [field, pullCond] of Object.entries(update.$pull)) {
+        const existing = Array.isArray(current[field]) ? (current[field] as unknown[]) : [];
+        current[field] = existing.filter(
+          (item) => !(item && typeof item === 'object' && matchesFilter(item as Doc, pullCond as Doc)),
+        );
+      }
+    }
 
     this.rows[idx] = current as T;
     return { matchedCount: 1, modifiedCount: 1 };
+  }
+
+  async deleteOne(filter: Record<string, unknown>): Promise<{ deletedCount: number }> {
+    const idx = this.rows.findIndex((r) => matchesFilter(r, filter));
+    if (idx === -1) return { deletedCount: 0 };
+    this.rows.splice(idx, 1);
+    return { deletedCount: 1 };
+  }
+
+  async deleteMany(filter: Record<string, unknown>): Promise<{ deletedCount: number }> {
+    const before = this.rows.length;
+    this.rows = this.rows.filter((r) => !matchesFilter(r, filter));
+    return { deletedCount: before - this.rows.length };
   }
 
   clear(): void {
